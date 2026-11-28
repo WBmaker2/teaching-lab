@@ -153,6 +153,8 @@ export interface TeachingSession {
   retryOf?: string | null;
   /** 이 세션을 다시 설명한 세션 ID (원본에만 기록) */
   retrySessionId?: string | null;
+  /** 교사 체험용 세션. 실제 학생 기록·대시보드 집계에서 제외한다. */
+  preview?: boolean;
 }
 
 export interface TeachingTurn {

@@ -11,6 +11,7 @@ export interface UserProfile {
   label: string;
   email?: string;
   displayName?: string;
+  preview?: boolean;
 }
 
 export async function loadProfile(uid: string): Promise<UserProfile | null> {
@@ -27,6 +28,7 @@ export async function loadProfile(uid: string): Promise<UserProfile | null> {
     label: typeof data.label === 'string' ? data.label : '',
     email: typeof data.email === 'string' ? data.email : undefined,
     displayName: typeof data.displayName === 'string' ? data.displayName : undefined,
+    preview: data.preview === true,
   };
 }
 

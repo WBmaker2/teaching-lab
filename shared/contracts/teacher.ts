@@ -107,6 +107,15 @@ export interface ScenarioQuizDraftResponse {
   fallback: boolean;
 }
 
+export interface PreviewCreateRequest {
+  scenarioId: string;
+}
+
+export interface PreviewCreateResponse {
+  token: string;
+  previewUid: string;
+}
+
 export interface TeacherNoteSaveRequest {
   sessionId: string;
   text: string;

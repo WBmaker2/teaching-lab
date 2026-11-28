@@ -6,6 +6,7 @@ export interface AppProfile {
   label: string;
   email?: string;
   displayName?: string;
+  preview?: boolean;
 }
 
 export type LoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -19,6 +20,7 @@ export function profileFromData(uid: string, data: Record<string, unknown>): App
     label: typeof data.label === 'string' ? data.label : typeof data.displayName === 'string' ? data.displayName : '친구',
     email: typeof data.email === 'string' ? data.email : undefined,
     displayName: typeof data.displayName === 'string' ? data.displayName : undefined,
+    preview: data.preview === true,
   };
 }
 

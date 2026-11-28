@@ -58,7 +58,11 @@ export function TeacherDashboard() {
           .map((item) => ({ ...(item.data() as TeachingScenario), id: item.id }))
           .sort((a, b) => a.title.localeCompare(b.title));
         setScenarios(scenarioList);
-        setSessions(sessionSnap.docs.map((item) => ({ ...(item.data() as TeachingSession), id: item.id })));
+        setSessions(
+          sessionSnap.docs
+            .map((item) => ({ ...(item.data() as TeachingSession), id: item.id }))
+            .filter((session) => !session.preview),
+        );
       } catch {
         if (active) setError('학급 정보를 불러오지 못했어요.');
       } finally {

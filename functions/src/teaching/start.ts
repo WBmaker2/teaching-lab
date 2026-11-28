@@ -60,6 +60,7 @@ export const teachingStart = onCall(
         attempt: 1,
         retryOf: null,
         retrySessionId: null,
+        ...(profile.preview ? { preview: true } : {}),
       };
 
       const batch = db.batch();

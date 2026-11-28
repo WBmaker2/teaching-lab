@@ -16,6 +16,7 @@ import { factoryQuality } from './factory/quality';
 import { factoryReview } from './factory/review';
 import { factoryToScenario } from './factory/toScenario';
 import { deleteSession } from './teaching/delete';
+import { previewCreate } from './teaching/preview';
 import { cleanupOldSessions } from './maintenance/cleanup';
 
 export {
@@ -37,5 +38,6 @@ export {
   factoryReview,
   factoryToScenario,
   deleteSession,
+  previewCreate,
   cleanupOldSessions,
 };

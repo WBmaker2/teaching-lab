@@ -96,6 +96,7 @@ export const teachingRetry = onCall(
           attempt: 2,
           retryOf: originalRef.id,
           retrySessionId: null,
+          ...(freshSession.preview ? { preview: true } : {}),
         };
 
         tx.set(retryRef, session);

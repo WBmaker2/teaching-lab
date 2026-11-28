@@ -74,7 +74,7 @@ export function SiteHeader({ mode }: { mode: 'landing' | 'student' | 'teacher' }
               <div className="header-actions">
                 <span className="role-badge">
                   <span className="role-badge__dot" aria-hidden="true" />
-                  {profile?.label ?? '학생'}
+                  {profile?.preview ? '체험 모드' : profile?.label ?? '학생'}
                   {profile?.classroomName ? ` · ${profile.classroomName}` : ''}
                 </span>
                 <button

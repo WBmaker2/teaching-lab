@@ -5,6 +5,7 @@ import { SiteFooter, SiteHeader } from '../../components/layout/SiteShell';
 import { Alert } from '../../components/ui/Alert';
 import { HaniAvatar } from '../../components/ui/HaniAvatar';
 import { Icon } from '../../components/ui/Icon';
+import { Modal } from '../../components/ui/Modal';
 import { Badge, ConceptChip, PaperCard } from '../../components/ui/PaperCard';
 import { StickerButton } from '../../components/ui/StickerButton';
 import { LoadingScreen } from '../../components/routing/Guards';
@@ -107,6 +108,21 @@ function normalizeStandardCode(value: string): string {
   return value.replace(/[\[\]]/g, '').trim();
 }
 
+/**
+ * 교사 탭과 Auth 저장소를 분리하기 위해 반대쪽 Firebase Hosting 도메인을 쓴다.
+ * 예: web.app에서 열었으면 firebaseapp.com에서 체험 탭을 연다.
+ */
+function previewOrigin(): string | null {
+  const url = new URL(window.location.href);
+  if (url.hostname.endsWith('.web.app')) {
+    return `${url.protocol}//${url.hostname.replace(/\.web\.app$/, '.firebaseapp.com')}`;
+  }
+  if (url.hostname.endsWith('.firebaseapp.com')) {
+    return `${url.protocol}//${url.hostname.replace(/\.firebaseapp\.com$/, '.web.app')}`;
+  }
+  return null;
+}
+
 function listFromText(text: string): string[] {
   return text.split('\n').map((item) => item.trim()).filter(Boolean);
 }
@@ -143,6 +159,9 @@ export function ScenarioBuilder() {
   const [aiNotice, setAiNotice] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const [quizLoading, setQuizLoading] = useState(false);
   const [quizNotice, setQuizNotice] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
   const [error, setError] = useState<AppError | null>(null);
   const [message, setMessage] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -522,6 +541,43 @@ export function ScenarioBuilder() {
     };
   }
 
+  async function handlePreview() {
+    setPreviewError('');
+    const origin = previewOrigin();
+    if (!origin) {
+      setPreviewError('체험은 배포된 사이트에서만 열 수 있어요.');
+      return;
+    }
+    if (!scenarioId) {
+      setPreviewError('시나리오를 먼저 저장해 주세요.');
+      return;
+    }
+
+    const popup = window.open('about:blank', '_blank');
+    if (!popup) {
+      setPreviewError('팝업이 차단되었어요. 브라우저에서 팝업을 허용해 주세요.');
+      return;
+    }
+    popup.opener = null;
+
+    setPreviewLoading(true);
+    try {
+      const result = await api.previewCreate({ scenarioId });
+      const target = new URL('/preview', origin);
+      target.searchParams.set('token', result.token);
+      target.searchParams.set('scenarioId', scenarioId);
+      popup.location.replace(target.toString());
+      popup.focus();
+      setPublishModalOpen(false);
+      setMessage('새 탭에서 학생 체험을 시작했어요. 교사 화면은 그대로 유지됩니다.');
+    } catch (caught) {
+      popup.close();
+      setPreviewError(toAppError(caught).message);
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
+
   function publishProblem(): string | null {
     if (draft.title.trim().length < 2) return '수업 제목을 입력해 주세요.';
     if (draft.topic.trim().length < 2) return '주제를 입력해 주세요.';
@@ -560,6 +616,10 @@ export function ScenarioBuilder() {
       if (!scenarioId) {
         setScenarioId(result.scenarioId);
         navigate(`/teacher/scenarios/${result.scenarioId}`, { replace: true });
+      }
+      if (nextStatus === 'published') {
+        setPreviewError('');
+        setPublishModalOpen(true);
       }
       setMessage(nextStatus === 'published' ? '공개했어요. 학생 홈에 나타납니다.' : '임시 저장했어요.');
     } catch (caught) {
@@ -1264,6 +1324,49 @@ export function ScenarioBuilder() {
         </div>
       </main>
       <SiteFooter teacher />
+      <Modal
+        open={publishModalOpen}
+        onClose={() => {
+          setPublishModalOpen(false);
+          setPreviewError('');
+        }}
+        title="공개가 완료되었습니다."
+        footer={
+          <button
+            type="button"
+            className="btn btn--sm"
+            onClick={() => {
+              setPublishModalOpen(false);
+              setPreviewError('');
+            }}
+          >
+            닫기
+          </button>
+        }
+      >
+        <div className="stack">
+          <p>
+            수업이 학생 홈에 공개되었습니다. 학생 입장에서 하니와 대화하고 쪽지시험을 치르는
+            과정을 미리 체험해 볼 수 있어요.
+          </p>
+          {previewError && <Alert>{previewError}</Alert>}
+          <StickerButton
+            type="button"
+            variant="primary"
+            size="lg"
+            pulse
+            loading={previewLoading}
+            onClick={handlePreview}
+            iconAfter="arrow-right"
+          >
+            {previewLoading ? '체험 준비 중' : '학생 입장에서 체험하기'}
+          </StickerButton>
+          <p className="tiny muted">
+            새 탭에서 열리며, 선생님 로그인은 그대로 유지됩니다. 체험 기록은 실제 학생 기록 집계에서
+            제외됩니다.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }
