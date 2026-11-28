@@ -1680,6 +1680,30 @@ svg {
   font-weight: 700;
 }
 
+.quiz-option.is-selected {
+  border-color: var(--sun);
+  background: var(--sun-wash);
+  box-shadow: 3px 3px 0 var(--sun);
+  font-weight: 700;
+}
+
+.quiz-option.is-selected .quiz-option__letter {
+  background: var(--sun);
+}
+
+.quiz-option__badge {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
 .quiz-answer {
   border-top: 1.5px dashed var(--line);
   padding-top: 16px;

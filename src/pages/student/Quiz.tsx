@@ -9,6 +9,7 @@ import { Badge, EmptyState, PaperCard } from '../../components/ui/PaperCard';
 import { StickerButton } from '../../components/ui/StickerButton';
 import { LoadingScreen } from '../../components/routing/Guards';
 import { db } from '../../lib/firebase';
+import { normalizeText } from '../../../shared/scoring';
 import type { TeachingSession } from '../../../shared/contracts/teaching';
 
 type SessionWithId = TeachingSession & { id: string };
@@ -18,6 +19,17 @@ const KIND_LABEL: Record<string, string> = {
   ox: 'O/X',
   short: '단답형',
 };
+
+function findSelectedOption(options: string[], answer: string): number {
+  const normalizedAnswer = normalizeText(answer);
+  if (!normalizedAnswer) return -1;
+  const exact = options.findIndex((option) => normalizeText(option) === normalizedAnswer);
+  if (exact >= 0) return exact;
+  return options.findIndex((option) => {
+    const normalizedOption = normalizeText(option);
+    return normalizedOption.length > 0 && normalizedAnswer.includes(normalizedOption);
+  });
+}
 
 export function Quiz() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -71,6 +83,7 @@ export function Quiz() {
   const quiz = session.quiz;
   const current = quiz[Math.min(step, quiz.length - 1)];
   const isLast = step === quiz.length - 1;
+  const selectedOptionIndex = current.options.length > 0 ? findSelectedOption(current.options, current.answer) : -1;
 
   return (
     <div className="page">
@@ -106,14 +119,22 @@ export function Quiz() {
 
               {current.options.length > 0 && (
                 <ul className="quiz-options" aria-label="선택지">
-                  {current.options.map((option, index) => (
-                    <li key={`${option}-${index}`} className="quiz-option">
-                      <span className="quiz-option__letter" aria-hidden="true">
-                        {String.fromCharCode(65 + index)}
-                      </span>
-                      <span>{option}</span>
-                    </li>
-                  ))}
+                  {current.options.map((option, index) => {
+                    const selected = index === selectedOptionIndex;
+                    return (
+                      <li
+                        key={`${option}-${index}`}
+                        className={`quiz-option${selected ? ' is-selected' : ''}`}
+                        aria-current={selected ? 'true' : undefined}
+                      >
+                        <span className="quiz-option__letter" aria-hidden="true">
+                          {String.fromCharCode(65 + index)}
+                        </span>
+                        <span>{option}</span>
+                        {selected && <span className="quiz-option__badge">하니 선택</span>}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
 
