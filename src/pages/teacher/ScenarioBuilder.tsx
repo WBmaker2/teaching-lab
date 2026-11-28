@@ -12,6 +12,11 @@ import { useAuth } from '../../app/providers';
 import { db } from '../../lib/firebase';
 import { api } from '../../lib/functions';
 import { AppError, toAppError } from '../../lib/errors';
+import {
+  curriculumStandardLabel,
+  findCurriculumStandard,
+  getCurriculumStandards,
+} from '../../../shared/curriculum/standards';
 import type {
   CheckQuestion,
   Grade,
@@ -41,6 +46,7 @@ interface Draft {
   title: string;
   grade: Grade;
   subject: string;
+  standardCode: string;
   topic: string;
   standardsText: string;
   estimatedMinutes: number;
@@ -85,6 +91,7 @@ function defaultDraft(): Draft {
     title: '',
     grade: 4,
     subject: '수학',
+    standardCode: '',
     topic: '',
     standardsText: '',
     estimatedMinutes: 20,
@@ -94,6 +101,10 @@ function defaultDraft(): Draft {
     misconceptions: [newMisconception(1)],
     questions: [newQuestion('choice', 1), newQuestion('ox', 2), newQuestion('short', 3)],
   };
+}
+
+function normalizeStandardCode(value: string): string {
+  return value.replace(/[\[\]]/g, '').trim();
 }
 
 function listFromText(text: string): string[] {
@@ -154,10 +165,15 @@ export function ScenarioBuilder() {
         }
         setScenarioId(data.id);
         setStatus(data.status === 'published' ? 'published' : 'draft');
+        const loadedStandards = data.standards.map(normalizeStandardCode);
+        const matchedStandard = loadedStandards.find((code) =>
+          findCurriculumStandard(data.grade, data.subject, code),
+        );
         setDraft({
           title: data.title,
           grade: data.grade,
           subject: data.subject,
+          standardCode: matchedStandard ?? '',
           topic: data.topic,
           standardsText: data.standards.join(', '),
           estimatedMinutes: data.estimatedMinutes ?? 20,
@@ -194,6 +210,44 @@ export function ScenarioBuilder() {
 
   function update<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((previous) => ({ ...previous, [key]: value }));
+  }
+
+  function changeGrade(grade: Grade) {
+    setDraft((previous) => {
+      const keepStandard = Boolean(
+        previous.standardCode && findCurriculumStandard(grade, previous.subject, previous.standardCode),
+      );
+      return {
+        ...previous,
+        grade,
+        standardCode: keepStandard ? previous.standardCode : '',
+        standardsText: keepStandard ? previous.standardsText : '',
+      };
+    });
+  }
+
+  function changeSubject(subject: string) {
+    setDraft((previous) => {
+      const keepStandard = Boolean(
+        previous.standardCode && findCurriculumStandard(previous.grade, subject, previous.standardCode),
+      );
+      return {
+        ...previous,
+        subject,
+        standardCode: keepStandard ? previous.standardCode : '',
+        standardsText: keepStandard ? previous.standardsText : '',
+      };
+    });
+  }
+
+  function changeStandard(code: string) {
+    const standard = findCurriculumStandard(draft.grade, draft.subject, code);
+    setDraft((previous) => ({
+      ...previous,
+      standardCode: code,
+      standardsText: code ? `[${code}]` : '',
+      topic: standard ? standard.text.slice(0, 120) : previous.topic,
+    }));
   }
 
   function updateConcept(index: number, patch: Partial<ConceptDraft>) {
@@ -289,7 +343,7 @@ export function ScenarioBuilder() {
       grade: draft.grade,
       subject: draft.subject,
       topic: draft.topic.trim(),
-      standards: listFromComma(draft.standardsText),
+      standards: draft.standardCode ? [`[${draft.standardCode}]`] : listFromComma(draft.standardsText),
       keyConcepts: concepts,
       misconceptions,
       checkQuestions: questions,
@@ -375,6 +429,9 @@ export function ScenarioBuilder() {
   }
 
   const completeQuestions = draft.questions.filter(isQuestionComplete).length;
+  const curriculumStandards = getCurriculumStandards(draft.grade, draft.subject);
+  const curriculumUnits = [...new Set(curriculumStandards.map((standard) => standard.unit))];
+  const selectedStandard = findCurriculumStandard(draft.grade, draft.subject, draft.standardCode);
 
   return (
     <div className="page">
@@ -462,7 +519,7 @@ export function ScenarioBuilder() {
                       id="scenario-grade"
                       className="input"
                       value={draft.grade}
-                      onChange={(event) => update('grade', Number(event.target.value) as Grade)}
+                      onChange={(event) => changeGrade(Number(event.target.value) as Grade)}
                     >
                       <option value={4}>4학년</option>
                       <option value={5}>5학년</option>
@@ -475,32 +532,40 @@ export function ScenarioBuilder() {
                       id="scenario-subject"
                       className="input"
                       value={draft.subject}
-                      onChange={(event) => update('subject', event.target.value)}
+                      onChange={(event) => changeSubject(event.target.value)}
                     >
                       <option value="수학">수학</option>
                       <option value="과학">과학</option>
                     </select>
                   </div>
-                  <div className="field" style={{ gridColumn: '1 / -1' }}>
-                    <label htmlFor="scenario-topic">주제</label>
-                    <input
-                      id="scenario-topic"
-                      className="input"
-                      value={draft.topic}
-                      onChange={(event) => update('topic', event.target.value)}
-                      placeholder="예: 분모가 다른 분수의 크기 비교"
-                      maxLength={80}
-                    />
-                  </div>
                   <div className="field">
-                    <label htmlFor="scenario-standards">성취기준</label>
-                    <input
-                      id="scenario-standards"
+                    <label htmlFor="scenario-standard">성취기준</label>
+                    <select
+                      id="scenario-standard"
                       className="input"
-                      value={draft.standardsText}
-                      onChange={(event) => update('standardsText', event.target.value)}
-                      placeholder="예: [4수01-10] (쉼표로 구분)"
-                    />
+                      value={draft.standardCode}
+                      onChange={(event) => changeStandard(event.target.value)}
+                      aria-describedby="scenario-standard-help"
+                      title={selectedStandard ? curriculumStandardLabel(selectedStandard) : undefined}
+                    >
+                      <option value="">성취기준을 선택해 주세요</option>
+                      {curriculumUnits.map((unit) => (
+                        <optgroup key={unit} label={unit}>
+                          {curriculumStandards
+                            .filter((standard) => standard.unit === unit)
+                            .map((standard) => (
+                              <option key={standard.code} value={standard.code}>
+                                {curriculumStandardLabel(standard)}
+                              </option>
+                            ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    <p className="tiny muted" id="scenario-standard-help" style={{ marginTop: 6 }}>
+                      {selectedStandard
+                        ? `${selectedStandard.unit} · 선택한 성취기준의 내용이 주제에 자동으로 입력됩니다.`
+                        : `2022 개정 교육과정 · ${draft.grade === 4 ? '3~4학년군' : '5~6학년군'} 성취기준`}
+                    </p>
                   </div>
                   <div className="field">
                     <label htmlFor="scenario-minutes">예상 시간(분)</label>
@@ -513,6 +578,21 @@ export function ScenarioBuilder() {
                       value={draft.estimatedMinutes}
                       onChange={(event) => update('estimatedMinutes', Number(event.target.value) || 20)}
                     />
+                  </div>
+                  <div className="field" style={{ gridColumn: '1 / -1' }}>
+                    <label htmlFor="scenario-topic">주제</label>
+                    <input
+                      id="scenario-topic"
+                      className="input"
+                      value={draft.topic}
+                      onChange={(event) => update('topic', event.target.value)}
+                      placeholder="예: 분모가 다른 분수의 크기 비교"
+                      maxLength={120}
+                      aria-describedby="scenario-topic-help"
+                    />
+                    <p className="tiny muted" id="scenario-topic-help" style={{ marginTop: 6 }}>
+                      성취기준을 선택하면 자동으로 채워져요. 자동으로 입력된 주제는 직접 수정할 수 있습니다.
+                    </p>
                   </div>
                   <div className="field">
                     <label htmlFor="scenario-persona">하니의 말투</label>

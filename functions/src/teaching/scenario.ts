@@ -54,7 +54,7 @@ const scenarioSchema = z.object({
   title: z.string().trim().min(2).max(60),
   grade: z.union([z.literal(4), z.literal(5), z.literal(6)]),
   subject: z.string().trim().min(1).max(20),
-  topic: z.string().trim().min(2).max(80),
+  topic: z.string().trim().min(2).max(120),
   standards: z.array(z.string().trim().max(40)).max(5),
   keyConcepts: z
     .array(
