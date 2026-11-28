@@ -139,6 +139,8 @@ export function ScenarioBuilder() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState<'draft' | 'published' | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiNotice, setAiNotice] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const [error, setError] = useState<AppError | null>(null);
   const [message, setMessage] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -248,6 +250,81 @@ export function ScenarioBuilder() {
       standardsText: code ? `[${code}]` : '',
       topic: standard ? standard.text.slice(0, 120) : previous.topic,
     }));
+  }
+
+  async function handleAiDraft() {
+    setError(null);
+    setMessage('');
+    setAiNotice(null);
+
+    if (draft.title.trim().length < 2) {
+      setMessage('1단계에서 수업 제목을 먼저 입력해 주세요.');
+      setStep(1);
+      return;
+    }
+    if (!draft.standardCode && listFromComma(draft.standardsText).length === 0) {
+      setMessage('1단계에서 성취기준을 먼저 선택해 주세요.');
+      setStep(1);
+      return;
+    }
+    if (draft.topic.trim().length < 2) {
+      setMessage('1단계에서 주제를 먼저 입력해 주세요.');
+      setStep(1);
+      return;
+    }
+
+    const hasExisting =
+      draft.concepts.some((concept) => concept.label.trim() || concept.description.trim()) ||
+      draft.misconceptions.some(
+        (misconception) => misconception.statement.trim() || misconception.correction.trim(),
+      );
+    if (
+      hasExisting &&
+      !window.confirm('2단계에 이미 입력한 내용이 있어요. AI 초안으로 바꿀까요?\n기존 내용은 사라집니다.')
+    ) {
+      return;
+    }
+
+    setAiLoading(true);
+    try {
+      const result = await api.scenarioDraft({
+        title: draft.title.trim(),
+        grade: draft.grade,
+        subject: draft.subject,
+        topic: draft.topic.trim(),
+        standards: draft.standardCode
+          ? [`[${draft.standardCode}]`]
+          : listFromComma(draft.standardsText),
+      });
+      setDraft((previous) => ({
+        ...previous,
+        concepts: result.concepts.map((concept, index) => ({
+          id: `c${index + 1}-${suffix()}`,
+          label: concept.label,
+          description: concept.description,
+          keywordsText: concept.keywords.join(', '),
+        })),
+        misconceptions: result.misconceptions.map((misconception, index) => ({
+          id: `m${index + 1}-${suffix()}`,
+          statement: misconception.statement,
+          correction: misconception.correction,
+          probesText: misconception.probes.join('\n'),
+        })),
+      }));
+      setAiNotice({
+        tone: 'info',
+        text: result.fallback
+          ? 'AI 연결이 어려워 기본 초안으로 채웠어요. 내용을 꼭 확인해 주세요.'
+          : result.mock
+            ? '에뮬레이터 기본 초안으로 채웠어요. 실제 AI에서는 더 구체적인 내용이 나옵니다.'
+            : 'AI가 핵심 개념과 오개념 초안을 작성했어요. 내용을 확인하고 자유롭게 수정하세요.',
+      });
+    } catch (caught) {
+      const appError = toAppError(caught);
+      setAiNotice({ tone: 'error', text: appError.message });
+    } finally {
+      setAiLoading(false);
+    }
   }
 
   function updateConcept(index: number, patch: Partial<ConceptDraft>) {
@@ -613,11 +690,39 @@ export function ScenarioBuilder() {
 
             {step === 2 && (
               <div className="stack stack--lg">
-                <div>
-                  <h2 className="display" style={{ fontSize: '1.4rem' }}>
-                    2. 개념과 오개념
-                  </h2>
-                  <p className="small muted">학생이 설명해야 할 개념과, 하니가 처음 믿고 있는 오개념을 적어요.</p>
+                <div className="row row--between" style={{ gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  <div>
+                    <h2 className="display" style={{ fontSize: '1.4rem' }}>
+                      2. 개념과 오개념
+                    </h2>
+                    <p className="small muted">
+                      학생이 설명해야 할 개념과, 하니가 처음 믿고 있는 오개념을 적어요.
+                    </p>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      onClick={handleAiDraft}
+                      disabled={aiLoading}
+                      aria-busy={aiLoading}
+                    >
+                      <Icon name="sparkle" width={16} height={16} />
+                      {aiLoading ? 'AI가 작성 중...' : '인공지능 작성 도우미'}
+                    </button>
+                    <p className="tiny muted" style={{ marginTop: 6, maxWidth: 260 }}>
+                      1단계의 제목·성취기준·주제를 바탕으로 핵심 개념과 오개념 초안을 만듭니다.
+                    </p>
+                    {aiNotice && (
+                      <p
+                        className={`tiny ${aiNotice.tone === 'error' ? 'text-danger' : 'muted'}`}
+                        role="status"
+                        style={{ marginTop: 6, maxWidth: 260, marginLeft: 'auto' }}
+                      >
+                        {aiNotice.text}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <section>

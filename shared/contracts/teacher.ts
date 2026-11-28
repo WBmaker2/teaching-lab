@@ -54,6 +54,33 @@ export interface ScenarioSaveResponse {
   status: ScenarioStatus;
 }
 
+export interface ScenarioDraftRequest {
+  title: string;
+  grade: Grade;
+  subject: string;
+  topic: string;
+  standards: string[];
+}
+
+export interface ScenarioDraftConcept {
+  label: string;
+  description: string;
+  keywords: string[];
+}
+
+export interface ScenarioDraftMisconception {
+  statement: string;
+  correction: string;
+  probes: string[];
+}
+
+export interface ScenarioDraftResponse {
+  concepts: ScenarioDraftConcept[];
+  misconceptions: ScenarioDraftMisconception[];
+  mock: boolean;
+  fallback: boolean;
+}
+
 export interface TeacherNoteSaveRequest {
   sessionId: string;
   text: string;

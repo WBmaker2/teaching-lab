@@ -22,6 +22,8 @@ import type {
   DeleteSessionResponse,
   ScenarioSaveRequest,
   ScenarioSaveResponse,
+  ScenarioDraftRequest,
+  ScenarioDraftResponse,
   TeacherNoteSaveRequest,
   TeacherNoteSaveResponse,
 } from '../../shared/contracts/teacher';
@@ -68,6 +70,8 @@ export const api = {
     call<ClassroomCreateRequest, ClassroomCreateResponse>('classroomCreate', data, 20_000),
   scenarioSave: (data: ScenarioSaveRequest) =>
     call<ScenarioSaveRequest, ScenarioSaveResponse>('scenarioSave', data, 20_000),
+  scenarioDraft: (data: ScenarioDraftRequest) =>
+    call<ScenarioDraftRequest, ScenarioDraftResponse>('scenarioDraft', data, 90_000),
   saveTeacherNote: (data: TeacherNoteSaveRequest) =>
     call<TeacherNoteSaveRequest, TeacherNoteSaveResponse>('saveTeacherNote', data, 15_000),
   deleteSession: (data: DeleteSessionRequest) =>
