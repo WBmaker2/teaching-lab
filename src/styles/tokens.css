@@ -1,0 +1,53 @@
+:root {
+  /* 색: 교실 실험 노트 */
+  --paper: #fbf7ec;
+  --paper-2: #f3ecdc;
+  --paper-3: #eae1cc;
+  --ink: #20261f;
+  --ink-soft: #5b6358;
+  --teal: #167d6d;
+  --teal-deep: #0e5a4f;
+  --teal-wash: #e3f1ec;
+  --coral: #f0715f;
+  --coral-wash: #fde8e3;
+  --sun: #f4c84a;
+  --sun-wash: #fcf1c9;
+  --lilac: #8b7bd8;
+  --lilac-wash: #efeafb;
+  --success: #2f8f5b;
+  --danger: #c43d3d;
+  --line: #d9d0bd;
+  --white: #ffffff;
+
+  /* 그림자·모서리 */
+  --shadow-sm: 2px 2px 0 rgba(32, 38, 31, 0.1);
+  --shadow: 4px 4px 0 rgba(32, 38, 31, 0.12);
+  --shadow-lg: 8px 8px 0 rgba(32, 38, 31, 0.1);
+  --radius-sm: 12px;
+  --radius: 20px;
+  --radius-lg: 28px;
+
+  /* 글꼴 */
+  --font-display: 'Jua', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-body: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo',
+    'Malgun Gothic', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 간격 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  --header-h: 68px;
+  --student-width: 760px;
+  --teacher-width: 1180px;
+  --landing-width: 1120px;
+
+  color-scheme: light;
+}

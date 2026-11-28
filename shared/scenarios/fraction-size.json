@@ -1,0 +1,80 @@
+{
+  "id": "fraction-size",
+  "classroomId": "demo-classroom",
+  "teacherId": "demo-teacher",
+  "title": "분수의 크기 비교",
+  "grade": 4,
+  "subject": "수학",
+  "topic": "분모가 다른 분수의 크기 비교",
+  "standards": ["[4수01-10]"],
+  "estimatedMinutes": 20,
+  "status": "published",
+  "promptVersion": "phase0.mock.v1",
+  "persona": {
+    "name": "하니",
+    "mode": "peer",
+    "tone": "짧고 친절한 존댓말. 이모지 없이, 질문은 한 번에 하나."
+  },
+  "keyConcepts": [
+    {
+      "id": "c1",
+      "label": "전체를 나눈 조각의 크기",
+      "description": "전체를 더 많이 나눌수록 한 조각은 작아진다.",
+      "keywords": ["분모", "조각", "나누", "작아", "작은", "작아져"]
+    },
+    {
+      "id": "c2",
+      "label": "분자의 뜻과 크기 비교",
+      "description": "분자는 전체 중에서 몇 조각을 가진 것인지 나타낸다.",
+      "keywords": ["분자", "위에", "개수", "몇 개", "가진"]
+    },
+    {
+      "id": "c3",
+      "label": "같은 전체에서 비교하기",
+      "description": "크기가 같은 전체를 기준으로 해야 분수를 비교할 수 있다.",
+      "keywords": ["전체", "같은 크기", "피자", "똑같", "한 판", "같은 피자"]
+    }
+  ],
+  "misconceptions": [
+    {
+      "id": "m1",
+      "statement": "분모가 크면 분수가 크다.",
+      "correction": "전체를 더 많이 나눌수록 한 조각은 작아진다.",
+      "probes": [
+        "피자 8조각 중 1조각과 4조각 중 1조각을 비교하면 어느 쪽이 커요?",
+        "같은 크기 피자라면 1/8과 1/4 중 어느 쪽을 더 많이 먹는 거예요?",
+        "그럼 분모가 100인 분수는 왜 작아지는 거예요?"
+      ]
+    }
+  ],
+  "checkQuestions": [
+    {
+      "id": "q1",
+      "kind": "choice",
+      "text": "1/4과 1/8 중 더 큰 수는 무엇일까요?",
+      "options": ["1/8", "1/4", "같다", "알 수 없다"],
+      "answerIndex": 1,
+      "acceptableAnswers": ["1/4"],
+      "explanation": "전체를 더 많이 나눌수록 한 조각은 작아진다. 그래서 1/4이 1/8보다 크다."
+    },
+    {
+      "id": "q2",
+      "kind": "ox",
+      "text": "분모가 클수록 한 조각은 작아진다.",
+      "options": ["O", "X"],
+      "answerIndex": 0,
+      "acceptableAnswers": ["O"],
+      "explanation": "같은 전체를 더 많은 조각으로 나누면 한 조각의 크기는 작아진다."
+    },
+    {
+      "id": "q3",
+      "kind": "short",
+      "text": "같은 크기 피자를 5조각으로 나눈 것과 8조각으로 나눈 것 중, 한 조각이 더 큰 쪽은 몇 조각으로 나눈 피자일까요?",
+      "options": [],
+      "answerText": "5조각",
+      "acceptableAnswers": ["5조각", "5조각으로 나눈 피자", "5"],
+      "explanation": "조각 수가 적을수록 한 조각은 크다. 그래서 5조각으로 나눈 피자의 한 조각이 더 크다."
+    }
+  ],
+  "introMessage": "안녕! 나는 하니야. 나는 분모가 크면 분수가 크다고 생각해서 1/8이 1/4보다 크다고 믿어. 왜 그런지 네가 설명해 줄래?"
+}

@@ -1,0 +1,87 @@
+import { httpsCallable } from 'firebase/functions';
+import { ensureAppCheckToken, functions } from './firebase';
+import { toAppError } from './errors';
+import type {
+  JoinClassRequest,
+  JoinClassResponse,
+  TeacherSignInRequest,
+  TeacherSignInResponse,
+  TeachingFinishRequest,
+  TeachingFinishResponse,
+  TeachingReplyRequest,
+  TeachingReplyResponse,
+  TeachingRetryRequest,
+  TeachingRetryResponse,
+  TeachingStartRequest,
+  TeachingStartResponse,
+} from '../../shared/contracts/classroom';
+import type {
+  ClassroomCreateRequest,
+  ClassroomCreateResponse,
+  DeleteSessionRequest,
+  DeleteSessionResponse,
+  ScenarioSaveRequest,
+  ScenarioSaveResponse,
+  TeacherNoteSaveRequest,
+  TeacherNoteSaveResponse,
+} from '../../shared/contracts/teacher';
+import type {
+  FactoryCreateBankRequest,
+  FactoryCreateBankResponse,
+  FactoryExtractRequest,
+  FactoryExtractResponse,
+  FactoryGenerateRequest,
+  FactoryGenerateResponse,
+  FactoryQualityRequest,
+  FactoryQualityResponse,
+  FactoryReviewRequest,
+  FactoryReviewResponse,
+  FactoryToScenarioRequest,
+  FactoryToScenarioResponse,
+} from '../../shared/contracts/factory';
+
+async function call<Request, Response>(name: string, data: Request, timeout: number): Promise<Response> {
+  await ensureAppCheckToken();
+  try {
+    const fn = httpsCallable<Request, Response>(functions, name, { timeout });
+    const result = await fn(data);
+    return result.data;
+  } catch (error) {
+    throw toAppError(error);
+  }
+}
+
+export const api = {
+  joinClass: (data: JoinClassRequest) =>
+    call<JoinClassRequest, JoinClassResponse>('joinClass', data, 20_000),
+  teacherSignIn: (data: TeacherSignInRequest = {}) =>
+    call<TeacherSignInRequest, TeacherSignInResponse>('teacherSignIn', data, 20_000),
+  teachingStart: (data: TeachingStartRequest) =>
+    call<TeachingStartRequest, TeachingStartResponse>('teachingStart', data, 30_000),
+  teachingReply: (data: TeachingReplyRequest) =>
+    call<TeachingReplyRequest, TeachingReplyResponse>('teachingReply', data, 90_000),
+  teachingFinish: (data: TeachingFinishRequest) =>
+    call<TeachingFinishRequest, TeachingFinishResponse>('teachingFinish', data, 240_000),
+  teachingRetry: (data: TeachingRetryRequest) =>
+    call<TeachingRetryRequest, TeachingRetryResponse>('teachingRetry', data, 30_000),
+  classroomCreate: (data: ClassroomCreateRequest) =>
+    call<ClassroomCreateRequest, ClassroomCreateResponse>('classroomCreate', data, 20_000),
+  scenarioSave: (data: ScenarioSaveRequest) =>
+    call<ScenarioSaveRequest, ScenarioSaveResponse>('scenarioSave', data, 20_000),
+  saveTeacherNote: (data: TeacherNoteSaveRequest) =>
+    call<TeacherNoteSaveRequest, TeacherNoteSaveResponse>('saveTeacherNote', data, 15_000),
+  deleteSession: (data: DeleteSessionRequest) =>
+    call<DeleteSessionRequest, DeleteSessionResponse>('deleteSession', data, 20_000),
+  factoryCreateBank: (data: FactoryCreateBankRequest) =>
+    call<FactoryCreateBankRequest, FactoryCreateBankResponse>('factoryCreateBank', data, 20_000),
+  factoryExtract: (data: FactoryExtractRequest) =>
+    call<FactoryExtractRequest, FactoryExtractResponse>('factoryExtract', data, 120_000),
+  factoryGenerate: (data: FactoryGenerateRequest) =>
+    call<FactoryGenerateRequest, FactoryGenerateResponse>('factoryGenerate', data, 180_000),
+  factoryQuality: (data: FactoryQualityRequest) =>
+    call<FactoryQualityRequest, FactoryQualityResponse>('factoryQuality', data, 120_000),
+  factoryReview: (data: FactoryReviewRequest) =>
+    call<FactoryReviewRequest, FactoryReviewResponse>('factoryReview', data, 20_000),
+  factoryToScenario: (data: FactoryToScenarioRequest) =>
+    call<FactoryToScenarioRequest, FactoryToScenarioResponse>('factoryToScenario', data, 20_000),
+};

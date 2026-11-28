@@ -1,0 +1,55 @@
+{
+  "name": "teaching-lab",
+  "private": true,
+  "version": "0.6.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:dev": "tsc --noEmit && vite build --mode dev",
+    "build:prod": "tsc --noEmit && vite build --mode production",
+    "preview": "vite preview",
+    "emulators": "firebase emulators:start --only auth,firestore,functions,hosting",
+    "seed": "node scripts/seed.mjs",
+    "seed:dev": "node scripts/seed-cloud.mjs --project=teaching-lab-wbmaker2-dev",
+    "seed:prod": "node scripts/seed-cloud.mjs --project=teaching-lab-wbmaker2",
+    "teacher": "node scripts/set-teacher.mjs",
+    "teacher:dev": "node scripts/set-teacher.mjs --project=teaching-lab-wbmaker2-dev",
+    "teacher:prod": "node scripts/set-teacher.mjs --project=teaching-lab-wbmaker2",
+    "secret:set": "firebase functions:secrets:set OPENCODE_API_KEY --project teaching-lab-wbmaker2",
+    "secret:set:dev": "firebase functions:secrets:set OPENCODE_API_KEY --project teaching-lab-wbmaker2-dev",
+    "deploy:functions": "firebase deploy --only functions --project teaching-lab-wbmaker2",
+    "deploy:dev": "npm run build:dev && firebase deploy --only hosting,firestore:rules,firestore:indexes,functions --project teaching-lab-wbmaker2-dev",
+    "deploy:prod": "npm run build:prod && firebase deploy --only hosting,firestore:rules,firestore:indexes,functions --project teaching-lab-wbmaker2",
+    "deploy:hosting:dev": "npm run build:dev && firebase deploy --only hosting --project teaching-lab-wbmaker2-dev",
+    "deploy:hosting:prod": "npm run build:prod && firebase deploy --only hosting --project teaching-lab-wbmaker2",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:rules": "firebase emulators:exec --only firestore --project teaching-lab-wbmaker2 \"npx vitest run --config vitest.rules.config.ts\"",
+    "loadtest:dev": "node scripts/load-test.mjs",
+    "deploy": "npm run deploy:prod",
+    "deploy:hosting": "npm run deploy:hosting:prod"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.3.0",
+    "firebase-admin": "^14.5.1",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

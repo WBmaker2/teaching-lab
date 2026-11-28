@@ -1,0 +1,494 @@
+{
+  "runId": "2611280911",
+  "project": "teaching-lab-wbmaker2-dev",
+  "students": 10,
+  "totalMs": 84171,
+  "success": 10,
+  "failed": 0,
+  "completionRate": 100,
+  "quizAverage": 3,
+  "timingsMs": {
+    "auth": {
+      "p50": 774,
+      "p95": 956
+    },
+    "join": {
+      "p50": 3315,
+      "p95": 8085
+    },
+    "start": {
+      "p50": 751,
+      "p95": 1067
+    },
+    "reply": {
+      "count": 40,
+      "p50": 8136,
+      "p95": 10311,
+      "max": 12117
+    },
+    "finish": {
+      "count": 10,
+      "p50": 33094,
+      "p95": 43751,
+      "max": 43751
+    }
+  },
+  "failures": [],
+  "results": [
+    {
+      "index": 0,
+      "label": "부하091101",
+      "ok": true,
+      "uid": "ayWsSoRRVlfLh1kNCYxEO4C6wvB2",
+      "sessionId": "jGBRewtZydnItRAnvYQv",
+      "quizCount": 3,
+      "understanding": {
+        "before": 15,
+        "after": 67,
+        "delta": 52
+      },
+      "timings": {
+        "replies": [
+          {
+            "turnIndex": 1,
+            "ms": 8225,
+            "canFinish": false,
+            "remainingTurns": 7
+          },
+          {
+            "turnIndex": 2,
+            "ms": 10311,
+            "canFinish": false,
+            "remainingTurns": 6
+          },
+          {
+            "turnIndex": 3,
+            "ms": 7429,
+            "canFinish": false,
+            "remainingTurns": 5
+          },
+          {
+            "turnIndex": 4,
+            "ms": 6910,
+            "canFinish": true,
+            "remainingTurns": 4
+          }
+        ],
+        "auth": 775,
+        "join": 3315,
+        "start": 758,
+        "finish": 33094
+      }
+    },
+    {
+      "index": 1,
+      "label": "부하091102",
+      "ok": true,
+      "uid": "a4Rq0HzIM1V7e9dB3FA3H6Y6PxZ2",
+      "sessionId": "3UKIzSEf6MMB56p4XTwl",
+      "quizCount": 3,
+      "understanding": {
+        "before": 15,
+        "after": 48,
+        "delta": 33
+      },
+      "timings": {
+        "replies": [
+          {
+            "turnIndex": 1,
+            "ms": 8618,
+            "canFinish": false,
+            "remainingTurns": 7
+          },
+          {
+            "turnIndex": 2,
+            "ms": 7507,
+            "canFinish": false,
+            "remainingTurns": 6
+          },
+          {
+            "turnIndex": 3,
+            "ms": 8866,
+            "canFinish": false,
+            "remainingTurns": 5
+          },
+          {
+            "turnIndex": 4,
+            "ms": 7858,
+            "canFinish": true,
+            "remainingTurns": 4
+          }
+        ],
+        "auth": 761,
+        "join": 6058,
+        "start": 751,
+        "finish": 43751
+      }
+    },
+    {
+      "index": 2,
+      "label": "부하091103",
+      "ok": true,
+      "uid": "SJGKYTG2YgS2B1QCM2EdEpe8oqz2",
+      "sessionId": "GAMaDw7d5sJhYSBSJqTM",
+      "quizCount": 3,
+      "understanding": {
+        "before": 15,
+        "after": 75,
+        "delta": 60
+      },
+      "timings": {
+        "replies": [
+          {
+            "turnIndex": 1,
+            "ms": 9606,
+            "canFinish": false,
+            "remainingTurns": 7
+          },
+          {
+            "turnIndex": 2,
+            "ms": 8307,
+            "canFinish": false,
+            "remainingTurns": 6
+          },
+          {
+            "turnIndex": 3,
+            "ms": 7087,
+            "canFinish": false,
+            "remainingTurns": 5
+          },
+          {
+            "turnIndex": 4,
+            "ms": 8010,
+            "canFinish": true,
+            "remainingTurns": 4
+          }
+        ],
+        "auth": 775,
+        "join": 2655,
+        "start": 754,
+        "finish": 32545
+      }
+    },
+    {
+      "index": 3,
+      "label": "부하091104",
+      "ok": true,
+      "uid": "6DGsqegmT2XPVrY4jJ3sTx7nHsv1",
+      "sessionId": "OiuqxdrXBpAZxTCX3ozp",
+      "quizCount": 3,
+      "understanding": {
+        "before": 15,
+        "after": 67,
+        "delta": 52
+      },
+      "timings": {
+        "replies": [
+          {
+            "turnIndex": 1,
+            "ms": 9020,
+            "canFinish": false,
+            "remainingTurns": 7
+          },
+          {
+            "turnIndex": 2,
+            "ms": 8805,
+            "canFinish": false,
+            "remainingTurns": 6
+          },
+          {
+            "turnIndex": 3,
+            "ms": 7530,
+            "canFinish": false,
+            "remainingTurns": 5
+          },
+          {
+            "turnIndex": 4,
+            "ms": 7199,
+            "canFinish": true,
+            "remainingTurns": 4
+          }
+        ],
+        "auth": 956,
+        "join": 8085,
+        "start": 741,
+        "finish": 31128
+      }
+    },
+    {
+      "index": 4,
+      "label": "부하091105",
+      "ok": true,
+      "uid": "VeDiQ5HNc9ehX2nt1iKaOaP8bTG2",
+      "sessionId": "XpneF1YeR4mC5WrwiTkV",
+      "quizCount": 3,
+      "understanding": {
+        "before": 15,
+        "after": 67,
+        "delta": 52
+      },
+      "timings": {
+        "replies": [
+          {
+            "turnIndex": 1,
+            "ms": 9405,
+            "canFinish": false,
+            "remainingTurns": 7
+          },
+          {
+            "turnIndex": 2,
+            "ms": 7329,
+            "canFinish": false,
+            "remainingTurns": 6
+          },
+          {
+            "turnIndex": 3,
+            "ms": 8136,
+            "canFinish": false,
+            "remainingTurns": 5
+          },
+          {
+            "turnIndex": 4,
+            "ms": 7273,
+            "canFinish": true,
+            "remainingTurns": 4
+          }
+        ],
+        "auth": 771,
+        "join": 3014,
+        "start": 835,
+        "finish": 31857
+      }
+    },
+    {
+      "index": 5,
+      "label": "부하091106",
+      "ok": true,
+      "uid": "Jz7upLWEJ9PDVKzhljaUuLocO1G3",
+      "sessionId": "URmnvdlXwpDpxhYbvQBm",
+      "quizCount": 3,
+      "understanding": {
+        "before": 15,
+        "after": 90,
+        "delta": 75
+      },
+      "timings": {
+        "replies": [
+          {
+            "turnIndex": 1,
+            "ms": 9167,
+            "canFinish": false,
+            "remainingTurns": 7
+          },
+          {
+            "turnIndex": 2,
+            "ms": 9081,
+            "canFinish": false,
+            "remainingTurns": 6
+          },
+          {
+            "turnIndex": 3,
+            "ms": 8767,
+            "canFinish": false,
+            "remainingTurns": 5
+          },
+          {
+            "turnIndex": 4,
+            "ms": 7813,
+            "canFinish": true,
+            "remainingTurns": 4
+          }
+        ],
+        "auth": 767,
+        "join": 5048,
+        "start": 732,
+        "finish": 34656
+      }
+    },
+    {
+      "index": 6,
+      "label": "부하091107",
+      "ok": true,
+      "uid": "wYKyeSSfe7RCy9wcdp3gIxSOduk1",
+      "sessionId": "fo3sjd5EauokxORWggce",
+      "quizCount": 3,
+      "understanding": {
+        "before": 15,
+        "after": 41,
+        "delta": 26
+      },
+      "timings": {
+        "replies": [
+          {
+            "turnIndex": 1,
+            "ms": 9182,
+            "canFinish": false,
+            "remainingTurns": 7
+          },
+          {
+            "turnIndex": 2,
+            "ms": 8301,
+            "canFinish": false,
+            "remainingTurns": 6
+          },
+          {
+            "turnIndex": 3,
+            "ms": 7359,
+            "canFinish": false,
+            "remainingTurns": 5
+          },
+          {
+            "turnIndex": 4,
+            "ms": 9642,
+            "canFinish": true,
+            "remainingTurns": 4
+          }
+        ],
+        "auth": 774,
+        "join": 1954,
+        "start": 764,
+        "finish": 39808
+      }
+    },
+    {
+      "index": 7,
+      "label": "부하091108",
+      "ok": true,
+      "uid": "OJWkp9TXNTawNU4kCdNFN3IOzGx1",
+      "sessionId": "5yHXuAy3Rrlh3VezjdJa",
+      "quizCount": 3,
+      "understanding": {
+        "before": 15,
+        "after": 67,
+        "delta": 52
+      },
+      "timings": {
+        "replies": [
+          {
+            "turnIndex": 1,
+            "ms": 8558,
+            "canFinish": false,
+            "remainingTurns": 7
+          },
+          {
+            "turnIndex": 2,
+            "ms": 12117,
+            "canFinish": false,
+            "remainingTurns": 6
+          },
+          {
+            "turnIndex": 3,
+            "ms": 11975,
+            "canFinish": false,
+            "remainingTurns": 5
+          },
+          {
+            "turnIndex": 4,
+            "ms": 7601,
+            "canFinish": true,
+            "remainingTurns": 4
+          }
+        ],
+        "auth": 857,
+        "join": 4447,
+        "start": 747,
+        "finish": 25880
+      }
+    },
+    {
+      "index": 8,
+      "label": "부하091109",
+      "ok": true,
+      "uid": "qQY1vCuuYUajjEkD0kOGssabVL43",
+      "sessionId": "rCgVZd4O4ou4ZrFyk88m",
+      "quizCount": 3,
+      "understanding": {
+        "before": 15,
+        "after": 66,
+        "delta": 51
+      },
+      "timings": {
+        "replies": [
+          {
+            "turnIndex": 1,
+            "ms": 7869,
+            "canFinish": false,
+            "remainingTurns": 7
+          },
+          {
+            "turnIndex": 2,
+            "ms": 7098,
+            "canFinish": false,
+            "remainingTurns": 6
+          },
+          {
+            "turnIndex": 3,
+            "ms": 7222,
+            "canFinish": false,
+            "remainingTurns": 5
+          },
+          {
+            "turnIndex": 4,
+            "ms": 7343,
+            "canFinish": true,
+            "remainingTurns": 4
+          }
+        ],
+        "auth": 768,
+        "join": 1614,
+        "start": 1067,
+        "finish": 34135
+      }
+    },
+    {
+      "index": 9,
+      "label": "부하091110",
+      "ok": true,
+      "uid": "zB3cgbonjdeUKMhHzFe8gFeErik1",
+      "sessionId": "gyp1gxnq9GUDZIgwE0m5",
+      "quizCount": 3,
+      "understanding": {
+        "before": 15,
+        "after": 67,
+        "delta": 52
+      },
+      "timings": {
+        "replies": [
+          {
+            "turnIndex": 1,
+            "ms": 7083,
+            "canFinish": false,
+            "remainingTurns": 7
+          },
+          {
+            "turnIndex": 2,
+            "ms": 6707,
+            "canFinish": false,
+            "remainingTurns": 6
+          },
+          {
+            "turnIndex": 3,
+            "ms": 8848,
+            "canFinish": false,
+            "remainingTurns": 5
+          },
+          {
+            "turnIndex": 4,
+            "ms": 10291,
+            "canFinish": true,
+            "remainingTurns": 4
+          }
+        ],
+        "auth": 908,
+        "join": 4615,
+        "start": 737,
+        "finish": 42474
+      }
+    }
+  ],
+  "cleanup": {
+    "deletedSessions": 10,
+    "deletedUsers": 10,
+    "remainingMembers": 1
+  }
+}

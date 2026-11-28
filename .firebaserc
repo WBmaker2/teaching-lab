@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "teaching-lab-wbmaker2",
+    "prod": "teaching-lab-wbmaker2",
+    "dev": "teaching-lab-wbmaker2-dev"
+  }
+}

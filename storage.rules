@@ -1,0 +1,10 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Phase 0: 이미지 원본을 저장하지 않는다. 교사가 저장을 선택하는 기능은 Phase 3에서 연다.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

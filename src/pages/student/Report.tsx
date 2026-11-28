@@ -1,0 +1,307 @@
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { doc, getDoc } from 'firebase/firestore';
+import { SiteFooter, SiteHeader } from '../../components/layout/SiteShell';
+import { Alert } from '../../components/ui/Alert';
+import { HaniAvatar } from '../../components/ui/HaniAvatar';
+import { Icon } from '../../components/ui/Icon';
+import { Badge, PaperCard } from '../../components/ui/PaperCard';
+import { StickerButton } from '../../components/ui/StickerButton';
+import { UnderstandingMeter } from '../../components/ui/UnderstandingMeter';
+import { LoadingScreen } from '../../components/routing/Guards';
+import { db } from '../../lib/firebase';
+import { api } from '../../lib/functions';
+import { AppError, toAppError } from '../../lib/errors';
+import type { TeachingScenario, TeachingSession } from '../../../shared/contracts/teaching';
+
+type SessionWithId = TeachingSession & { id: string };
+
+export function Report() {
+  const { sessionId } = useParams<{ sessionId: string }>();
+  const navigate = useNavigate();
+  const [session, setSession] = useState<SessionWithId | null>(null);
+  const [scenarioTitle, setScenarioTitle] = useState('분수의 크기 비교');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<AppError | null>(null);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    let active = true;
+    setLoading(true);
+
+    async function load() {
+      try {
+        const snap = await getDoc(doc(db, 'teachingSessions', sessionId!));
+        if (!active) return;
+        if (!snap.exists()) {
+          setLoadError('수업을 찾을 수 없어요.');
+          return;
+        }
+        const data = { ...(snap.data() as TeachingSession), id: snap.id };
+        setSession(data);
+        const scenarioSnap = await getDoc(doc(db, 'teachingScenarios', data.scenarioId));
+        if (active && scenarioSnap.exists()) {
+          setScenarioTitle((scenarioSnap.data() as TeachingScenario).title);
+        }
+      } catch {
+        if (active) setLoadError('결과를 불러오지 못했어요.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [sessionId]);
+
+  if (loading) return <LoadingScreen label="하니의 이해도를 정리하고 있어요" />;
+
+  if (loadError || !session) {
+    return (
+      <div className="page">
+        <SiteHeader mode="student" />
+        <div className="center-screen">
+          <Alert>{loadError || '결과를 열 수 없어요.'}</Alert>
+        </div>
+      </div>
+    );
+  }
+
+  if (session.status !== 'report' || !session.report) {
+    return <Navigate to={`/student/session/${session.id}`} replace />;
+  }
+
+  const report = session.report;
+  const delta = report.understandingAfter - report.understandingBefore;
+  const quiz = session.quiz ?? [];
+  const attempt = session.attempt ?? 1;
+  const canRetry = attempt < 2 && !session.retryOf && !session.retrySessionId;
+  const retryBlockedNote = session.retrySessionId
+    ? '이미 다시 설명했어요. 내 기록에서 2차 설명 결과를 볼 수 있어요.'
+    : attempt >= 2
+      ? '다시 설명은 1회만 할 수 있어요.'
+      : '';
+
+  async function handleRetry() {
+    if (!session) return;
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      const result = await api.teachingRetry({ sessionId: session.id });
+      navigate(`/student/session/${result.sessionId}`);
+    } catch (caught) {
+      setRetryError(toAppError(caught));
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  return (
+    <div className="page">
+      <SiteHeader mode="student" />
+      <main className="page__main">
+        <div className="container container--student">
+          <div className="row row--between" style={{ marginBottom: 16 }}>
+            <Link to="/student" className="link-button">
+              <Icon name="arrow-left" width={15} height={15} style={{ display: 'inline', verticalAlign: -2 }} /> 내 수업
+            </Link>
+            <div className="row" style={{ gap: 8 }}>
+              {attempt === 2 && <Badge tone="sun">2차 설명</Badge>}
+              <Badge tone="teal" noDot>
+                수업 결과
+              </Badge>
+            </div>
+          </div>
+
+          {session.flags?.includes('ai_fallback') && (
+            <div style={{ marginBottom: 16 }}>
+              <Alert variant="sun">
+                이번 수업은 AI가 잠시 응답하지 못해 저장된 질문으로 진행됐어요. 선생님께 알려 주세요.
+              </Alert>
+            </div>
+          )}
+
+          <div className="report-hero reveal">
+            <PaperCard className="report-hero__main">
+              <span className="eyebrow">하니의 쪽지</span>
+              <h1 style={{ marginTop: 8 }}>
+                {delta > 0 ? '하니의 이해도가 올랐어요' : '하니의 생각을 정리했어요'}
+              </h1>
+              <p className="muted small">
+                {scenarioTitle} · {session.studentLabel} · 설명 {session.turnCount}번
+              </p>
+              <UnderstandingMeter before={report.understandingBefore} after={report.understandingAfter} />
+              <p className="tiny muted" style={{ marginTop: 10 }}>
+                이해도는 하니가 시험에서 고른 근거와 내 설명을 함께 계산한 결과예요.
+              </p>
+            </PaperCard>
+
+            <div className="hani-note">
+              <span className="tape" aria-hidden="true" />
+              <div className="row" style={{ gap: 12, marginBottom: 12 }}>
+                <HaniAvatar mood={report.understandingAfter >= 70 ? 'aha' : 'confused'} size="lg" float />
+                <div>
+                  <strong className="display" style={{ fontSize: '1.2rem' }}>
+                    하니의 한마디
+                  </strong>
+                  <div className="tiny muted">내 설명을 듣고 난 뒤</div>
+                </div>
+              </div>
+              <p className="hani-note__text">{report.haniNote}</p>
+              <div className="hani-note__sign">
+                <Icon name="pencil" width={15} height={15} />
+                하니가
+              </div>
+            </div>
+          </div>
+
+          <div className="two-col" style={{ marginTop: 18 }}>
+            <PaperCard className="report-section">
+              <h2>
+                <Icon name="check" />
+                네 설명의 좋은 점
+              </h2>
+              <ul className="plain-list">
+                {report.strengths.map((strength) => (
+                  <li key={strength}>{strength}</li>
+                ))}
+              </ul>
+            </PaperCard>
+
+            <PaperCard className="report-section">
+              <h2>
+                <Icon name="target" />
+                아직 헷갈리는 것
+              </h2>
+              {report.gaps.length === 0 ? (
+                <div className="row" style={{ gap: 8 }}>
+                  <Icon name="sparkle" width={18} height={18} />
+                  <span className="small">이번 설명에서 다룬 개념은 모두 근거와 함께 설명했어요.</span>
+                </div>
+              ) : (
+                <ul className="plain-list plain-list--coral">
+                  {report.gaps.map((gap) => (
+                    <li key={gap.conceptId}>
+                      <span>
+                        <strong>{gap.label}</strong>
+                        <span className="tiny muted" style={{ display: 'block' }}>
+                          {gap.why}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PaperCard>
+          </div>
+
+          <PaperCard tint="sun" className="report-section" style={{ marginTop: 18 }}>
+            <h2>
+              <Icon name="pencil" />
+              다음에 설명한다면
+            </h2>
+            <ul className="plain-list plain-list--sun">
+              {report.nextSteps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ul>
+          </PaperCard>
+
+          <section style={{ marginTop: 30 }}>
+            <div className="row row--between" style={{ marginBottom: 12 }}>
+              <h2 className="display" style={{ fontSize: '1.35rem' }}>
+                하니의 쪽지시험 결과
+              </h2>
+              <span className="tiny muted">
+                근거가 확인된 정답 {quiz.filter((item) => item.grounded && item.correct).length} / {quiz.length}
+              </span>
+            </div>
+            <div className="result-list">
+              {quiz.map((item, index) => {
+                const verdict = !item.grounded
+                  ? { tone: 'ungrounded', label: '근거 없음', icon: 'alert' as const }
+                  : item.correct
+                    ? { tone: 'ok', label: '정답', icon: 'check' as const }
+                    : { tone: 'no', label: '다시 생각', icon: 'close' as const };
+                return (
+                  <PaperCard key={item.questionId} className="result-card">
+                    <div className="result-card__head">
+                      <div>
+                        <div className="result-card__question">
+                          {index + 1}. {item.questionText}
+                        </div>
+                        <div className="tiny muted">
+                          {item.kind === 'choice' ? '4지선다' : item.kind === 'ox' ? 'O/X' : '단답형'}
+                        </div>
+                      </div>
+                      <span className={`result-verdict result-verdict--${verdict.tone}`}>
+                        <Icon name={verdict.icon} width={13} height={13} />
+                        {verdict.label}
+                      </span>
+                    </div>
+                    <div className="result-card__answer">
+                      <strong>하니의 답</strong>
+                      {item.answer}
+                    </div>
+                    {item.usedQuote ? (
+                      <div className={`quote${item.grounded ? '' : ' quote--none'}`}>“{item.usedQuote}”</div>
+                    ) : (
+                      <div className="quote quote--none">학생 설명에서 근거를 찾지 못했어요.</div>
+                    )}
+                    <div className="result-card__explain">
+                      <strong>정답:</strong> {item.correctAnswer} · {item.explanation}
+                    </div>
+                  </PaperCard>
+                );
+              })}
+            </div>
+          </section>
+
+          <div className="row" style={{ marginTop: 26, justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
+            {retryError && (
+              <div style={{ width: '100%' }}>
+                <Alert requestId={retryError.requestId}>{retryError.message}</Alert>
+              </div>
+            )}
+            {canRetry ? (
+              <StickerButton
+                type="button"
+                variant="primary"
+                size="lg"
+                pulse
+                loading={retrying}
+                onClick={handleRetry}
+              >
+                다시 설명하기
+              </StickerButton>
+            ) : (
+              <button type="button" className="btn" disabled title={retryBlockedNote || '다시 설명할 수 없어요.'}>
+                다시 설명하기
+              </button>
+            )}
+            <StickerButton
+              type="button"
+              variant={canRetry ? 'secondary' : 'primary'}
+              size="lg"
+              pulse={!canRetry}
+              iconAfter="arrow-right"
+              onClick={() => navigate('/student#records')}
+            >
+              내 기록 보기
+            </StickerButton>
+          </div>
+          <p className="tiny muted" style={{ textAlign: 'center', marginTop: 10 }}>
+            {canRetry
+              ? '다시 설명은 1회만 할 수 있어요. 기존 결과는 그대로 보관돼요.'
+              : `${retryBlockedNote} 기존 결과는 내 기록에 남아 있어요.`}
+          </p>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}

@@ -1,0 +1,135 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function role() {
+      return signedIn() ? profile().role : '';
+    }
+
+    function isAdmin() {
+      return signedIn() && role() == 'admin';
+    }
+
+    function isTeacher() {
+      return signedIn() && (role() == 'teacher' || role() == 'admin');
+    }
+
+    function myClassroom() {
+      return signedIn() ? profile().classroomId : null;
+    }
+
+    function sameClassroom(classroomId) {
+      return signedIn() && myClassroom() == classroomId;
+    }
+
+    // 사용자: 본인 또는 같은 학급 교사만 읽는다. 쓰기는 Functions 전용.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin()
+        || (isTeacher() && resource.data.classroomId == myClassroom()));
+      allow write: if false;
+    }
+
+    // 학급: 같은 학급 구성원만 읽는다. 생성·수정은 Functions 전용.
+    match /classrooms/{classroomId} {
+      allow read: if sameClassroom(classroomId) || isAdmin();
+      allow write: if false;
+
+      match /members/{uid} {
+        allow read: if sameClassroom(classroomId)
+          || (signedIn() && request.auth.uid == uid)
+          || isAdmin();
+        allow write: if false;
+      }
+    }
+
+    // 시나리오: 학생은 같은 학급의 공개본만, 교사는 자기 학급 전체.
+    match /teachingScenarios/{scenarioId} {
+      allow read: if signedIn() && (
+        (resource.data.status == 'published' && sameClassroom(resource.data.classroomId))
+        || (isTeacher() && resource.data.classroomId == myClassroom())
+        || isAdmin()
+      );
+      allow write: if false;
+    }
+
+    // 세션: 학생 본인 또는 같은 학급 교사만 읽는다. 쓰기는 Functions 전용.
+    match /teachingSessions/{sessionId} {
+      allow read: if signedIn() && (
+        resource.data.studentUid == request.auth.uid
+        || (isTeacher() && resource.data.classroomId == myClassroom())
+        || isAdmin()
+      );
+      allow write: if false;
+
+      match /turns/{turnId} {
+        function parentSession() {
+          return get(/databases/$(database)/documents/teachingSessions/$(sessionId)).data;
+        }
+        allow read: if signedIn() && (
+          parentSession().studentUid == request.auth.uid
+          || (isTeacher() && parentSession().classroomId == myClassroom())
+          || isAdmin()
+        );
+        allow write: if false;
+      }
+
+      match /teacherNotes/{noteId} {
+        function noteSession() {
+          return get(/databases/$(database)/documents/teachingSessions/$(sessionId)).data;
+        }
+        allow read: if isTeacher() && noteSession().classroomId == myClassroom();
+        allow write: if false;
+      }
+    }
+
+    // 문제 은행: 교사 전용.
+    match /questionBanks/{bankId} {
+      allow read: if isTeacher() && resource.data.classroomId == myClassroom() || isAdmin();
+      allow write: if false;
+
+      match /questions/{questionId} {
+        function parentBank() {
+          return get(/databases/$(database)/documents/questionBanks/$(bankId)).data;
+        }
+        allow read: if (isTeacher() && parentBank().classroomId == myClassroom()) || isAdmin();
+        allow write: if false;
+      }
+    }
+
+    // AI 사용량: 본인 것만 읽기. 쓰기는 Functions 전용.
+    match /aiUsage/{usageId} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // 감사 로그: 관리자만.
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // 시스템 문서: 관리자만 읽기.
+    match /system/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // 교사 허용 목록: 본인 이메일의 존재 여부만 확인할 수 있다.
+    match /teacherAllowlist/{email} {
+      allow read: if signedIn() && request.auth.token.email == email;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

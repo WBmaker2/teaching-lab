@@ -1,0 +1,72 @@
+import type {
+  CheckQuestion,
+  Grade,
+  KeyConcept,
+  Misconception,
+  Persona,
+  ScenarioStatus,
+} from './teaching';
+
+export interface TeacherClassroom {
+  id: string;
+  name: string;
+  code: string;
+  grade: Grade;
+  memberCount: number;
+  memberLimit: number;
+  teacherEmail?: string;
+}
+
+export interface ClassroomCreateRequest {
+  name: string;
+  grade: Grade;
+}
+
+export interface ClassroomCreateResponse {
+  classroom: TeacherClassroom;
+  created: boolean;
+}
+
+export interface TeacherMember {
+  uid: string;
+  label: string;
+  joinedAt?: unknown;
+}
+
+export interface ScenarioSaveRequest {
+  id?: string;
+  title: string;
+  grade: Grade;
+  subject: string;
+  topic: string;
+  standards: string[];
+  keyConcepts: KeyConcept[];
+  misconceptions: Misconception[];
+  checkQuestions: CheckQuestion[];
+  persona: Persona;
+  introMessage?: string;
+  estimatedMinutes?: number;
+  status?: 'draft' | 'published';
+}
+
+export interface ScenarioSaveResponse {
+  scenarioId: string;
+  status: ScenarioStatus;
+}
+
+export interface TeacherNoteSaveRequest {
+  sessionId: string;
+  text: string;
+}
+
+export interface TeacherNoteSaveResponse {
+  saved: boolean;
+}
+
+export interface DeleteSessionRequest {
+  sessionId: string;
+}
+
+export interface DeleteSessionResponse {
+  deleted: boolean;
+}
