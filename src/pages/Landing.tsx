@@ -23,7 +23,7 @@ export function Landing() {
           <div className="container">
             <div className="landing-hero__grid">
               <div className="reveal">
-                <span className="eyebrow">초등 4~6학년 · 수학·과학</span>
+                <span className="eyebrow">초등 3~6학년 · 국어·수학·사회·과학·영어</span>
                 <h1>
                   내가 하니의
                   <br />

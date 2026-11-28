@@ -12,7 +12,7 @@ import { api } from '../../lib/functions';
 import { toAppError } from '../../lib/errors';
 import { compressImage } from '../../lib/image';
 import { dateLabel, toDate } from '../../lib/profile';
-import type { Grade } from '../../../shared/contracts/teaching';
+import { SUBJECTS, type Grade, type Subject } from '../../../shared/contracts/teaching';
 import type { QuestionBank } from '../../../shared/contracts/factory';
 
 type BankWithId = QuestionBank & { id: string };
@@ -30,7 +30,7 @@ export function FactoryHome() {
   const [title, setTitle] = useState('');
   const [sourceText, setSourceText] = useState('');
   const [grade, setGrade] = useState<Grade>(4);
-  const [subject, setSubject] = useState('수학');
+  const [subject, setSubject] = useState<Subject>('수학');
   const [standards, setStandards] = useState('');
   const [sourceType, setSourceType] = useState<'text' | 'image'>('text');
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -201,6 +201,7 @@ export function FactoryHome() {
                         value={grade}
                         onChange={(event) => setGrade(Number(event.target.value) as Grade)}
                       >
+                        <option value={3}>3학년</option>
                         <option value={4}>4학년</option>
                         <option value={5}>5학년</option>
                         <option value={6}>6학년</option>
@@ -212,10 +213,13 @@ export function FactoryHome() {
                         id="bank-subject"
                         className="input"
                         value={subject}
-                        onChange={(event) => setSubject(event.target.value)}
+                        onChange={(event) => setSubject(event.target.value as Subject)}
                       >
-                        <option value="수학">수학</option>
-                        <option value="과학">과학</option>
+                        {SUBJECTS.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div className="field" style={{ gridColumn: '1 / -1' }}>

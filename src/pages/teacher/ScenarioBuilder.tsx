@@ -18,11 +18,13 @@ import {
   findCurriculumStandard,
   getCurriculumStandards,
 } from '../../../shared/curriculum/standards';
+import { SUBJECTS } from '../../../shared/contracts/teaching';
 import type {
   CheckQuestion,
   Grade,
   PersonaMode,
   QuizKind,
+  Subject,
   TeachingScenario,
 } from '../../../shared/contracts/teaching';
 import type { ScenarioSaveRequest } from '../../../shared/contracts/teacher';
@@ -46,7 +48,7 @@ type QuestionDraft = CheckQuestion & { acceptableAnswersText?: string };
 interface Draft {
   title: string;
   grade: Grade;
-  subject: string;
+  subject: Subject;
   standardCode: string;
   topic: string;
   standardsText: string;
@@ -195,7 +197,7 @@ export function ScenarioBuilder() {
         setDraft({
           title: data.title,
           grade: data.grade,
-          subject: data.subject,
+          subject: data.subject as Subject,
           standardCode: matchedStandard ?? '',
           topic: data.topic,
           standardsText: data.standards.join(', '),
@@ -249,7 +251,7 @@ export function ScenarioBuilder() {
     });
   }
 
-  function changeSubject(subject: string) {
+  function changeSubject(subject: Subject) {
     setDraft((previous) => {
       const keepStandard = Boolean(
         previous.standardCode && findCurriculumStandard(previous.grade, subject, previous.standardCode),
@@ -749,6 +751,7 @@ export function ScenarioBuilder() {
                       value={draft.grade}
                       onChange={(event) => changeGrade(Number(event.target.value) as Grade)}
                     >
+                      <option value={3}>3학년</option>
                       <option value={4}>4학년</option>
                       <option value={5}>5학년</option>
                       <option value={6}>6학년</option>
@@ -760,10 +763,13 @@ export function ScenarioBuilder() {
                       id="scenario-subject"
                       className="input"
                       value={draft.subject}
-                      onChange={(event) => changeSubject(event.target.value)}
+                      onChange={(event) => changeSubject(event.target.value as Subject)}
                     >
-                      <option value="수학">수학</option>
-                      <option value="과학">과학</option>
+                      {SUBJECTS.map((subject) => (
+                        <option key={subject} value={subject}>
+                          {subject}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div className="field">
@@ -792,7 +798,7 @@ export function ScenarioBuilder() {
                     <p className="tiny muted" id="scenario-standard-help" style={{ marginTop: 6 }}>
                       {selectedStandard
                         ? `${selectedStandard.unit} · 선택한 성취기준의 내용이 주제에 자동으로 입력됩니다.`
-                        : `2022 개정 교육과정 · ${draft.grade === 4 ? '3~4학년군' : '5~6학년군'} 성취기준`}
+                        : `2022 개정 교육과정 · ${draft.grade <= 4 ? '3~4학년군' : '5~6학년군'} 성취기준`}
                     </p>
                   </div>
                   <div className="field">

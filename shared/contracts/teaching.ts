@@ -9,7 +9,9 @@ export const INITIAL_UNDERSTANDING = 15;
 export const PROMPT_VERSION = 'phase0.mock.v1';
 export const INTRO_STEPS = ['하니의 생각을 먼저 들어요', '내 말로 설명해요', '하니의 쪽지시험으로 확인해요'];
 
-export type Grade = 4 | 5 | 6;
+export const SUBJECTS = ['국어', '수학', '사회', '과학', '영어'] as const;
+export type Subject = (typeof SUBJECTS)[number];
+export type Grade = 3 | 4 | 5 | 6;
 export type PersonaMode = 'peer' | 'junior' | 'robot';
 export type ScenarioStatus = 'draft' | 'published' | 'archived';
 export type SessionStatus = 'created' | 'teaching' | 'quiz' | 'report' | 'reteach';

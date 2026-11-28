@@ -1,3 +1,5 @@
+import type { Grade, Subject } from './teaching';
+
 export type QuestionKind = 'choice' | 'ox' | 'short';
 export type QuestionStatus = 'draft' | 'needs_review' | 'approved' | 'rejected';
 
@@ -47,8 +49,8 @@ export interface QuestionDraft {
 export interface FactoryCreateBankRequest {
   title: string;
   sourceText: string;
-  grade: 4 | 5 | 6;
-  subject: string;
+  grade: Grade;
+  subject: Subject;
   standards: string[];
   sourceType?: 'text' | 'image';
 }

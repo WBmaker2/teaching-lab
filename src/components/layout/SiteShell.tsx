@@ -150,7 +150,7 @@ export function SiteFooter({ teacher = false }: { teacher?: boolean }) {
             <div>
               <strong style={{ color: 'var(--ink)' }}>티칭 랩</strong> · 내가 하니의 선생님
               <div className="tiny" style={{ marginTop: 4 }}>
-                초등 4~6학년 수학·과학 · 학생은 학급 코드로 입장해요.
+                초등 3~6학년 국어·수학·사회·과학·영어 · 학생은 학급 코드로 입장해요.
               </div>
             </div>
             <div className="site-footer__links">

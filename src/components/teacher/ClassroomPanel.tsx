@@ -185,6 +185,7 @@ export function ClassroomPanel() {
                 value={grade}
                 onChange={(event) => setGrade(Number(event.target.value) as Grade)}
               >
+                <option value={3}>3학년</option>
                 <option value={4}>4학년</option>
                 <option value={5}>5학년</option>
                 <option value={6}>6학년</option>

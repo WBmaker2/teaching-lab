@@ -9,12 +9,13 @@ import { BASE_OPTIONS } from '../shared/options';
 import { parseInput } from '../shared/validate';
 import { failCallable } from '../shared/callable';
 import type { FactoryCreateBankRequest, FactoryCreateBankResponse } from '../../../shared/contracts/factory';
+import { SUBJECTS } from '../../../shared/contracts/teaching';
 
 const schema = z.object({
   title: z.string().trim().min(2).max(60),
   sourceText: z.string().trim().min(20, '지문은 20글자 이상이어야 해요.').max(20000),
-  grade: z.union([z.literal(4), z.literal(5), z.literal(6)]),
-  subject: z.string().trim().min(1).max(20),
+  grade: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+  subject: z.enum([...SUBJECTS]),
   standards: z.array(z.string().trim().max(40)).max(5),
   sourceType: z.enum(['text', 'image']).optional(),
 });

@@ -10,6 +10,7 @@ import { failCallable, isAiFailure } from '../shared/callable';
 import { reserveQuota } from '../shared/quota';
 import { isMockMode } from '../ai/opencode';
 import { callStructured } from '../ai/parse';
+import { SUBJECTS } from '../../../shared/contracts/teaching';
 import type {
   ScenarioDraftRequest,
   ScenarioDraftResponse,
@@ -17,8 +18,8 @@ import type {
 
 const inputSchema = z.object({
   title: z.string().trim().min(2).max(60),
-  grade: z.union([z.literal(4), z.literal(5), z.literal(6)]),
-  subject: z.enum(['수학', '과학']),
+  grade: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+  subject: z.enum([...SUBJECTS]),
   topic: z.string().trim().min(2).max(120),
   standards: z.array(z.string().trim().max(40)).max(5),
 });

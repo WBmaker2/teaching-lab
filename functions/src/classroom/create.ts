@@ -12,13 +12,13 @@ import type { ClassroomCreateRequest, ClassroomCreateResponse } from '../../../s
 
 const schema = z.object({
   name: z.string().trim().min(2, '학급 이름은 2글자 이상이어야 해요.').max(30),
-  grade: z.union([z.literal(4), z.literal(5), z.literal(6)]),
+  grade: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
 });
 
 interface ClassroomDoc {
   name: string;
   code: string;
-  grade: 4 | 5 | 6;
+  grade: 3 | 4 | 5 | 6;
   memberCount?: number;
   memberLimit?: number;
   teacherEmail?: string;

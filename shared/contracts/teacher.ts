@@ -5,6 +5,7 @@ import type {
   Misconception,
   Persona,
   ScenarioStatus,
+  Subject,
 } from './teaching';
 
 export interface TeacherClassroom {
@@ -37,7 +38,7 @@ export interface ScenarioSaveRequest {
   id?: string;
   title: string;
   grade: Grade;
-  subject: string;
+  subject: Subject;
   topic: string;
   standards: string[];
   keyConcepts: KeyConcept[];

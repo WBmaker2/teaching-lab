@@ -1,11 +1,11 @@
 # 티칭 랩 (Teaching Lab)
 
-> 학생이 AI 친구 **하니**에게 개념을 설명하고, 하니의 쪽지시험으로 이해도를 확인하는 초등 4~6학년 수업 앱.
+> 학생이 AI 친구 **하니**에게 개념을 설명하고, 하니의 쪽지시험으로 이해도를 확인하는 초등 3~6학년 국어·수학·사회·과학·영어 수업 앱.
 
 - 운영 주소: **https://teaching-lab-wbmaker2.web.app**
 - 개발 주소: **https://teaching-lab-wbmaker2-dev.web.app**
 - Firebase 프로젝트: `teaching-lab-wbmaker2` (prod), `teaching-lab-wbmaker2-dev` (dev)
-- 현재 단계: **Phase 1~4 구현·파일럿 준비 완료 (v0.11.0)**
+- 현재 단계: **Phase 1~4 구현·파일럿 준비 완료 (v0.12.0)**
 - 보안: Firebase App Check(reCAPTCHA Enterprise) 운영 Functions 강제
 - AI: `deepseek-v4.1-flash` (OpenCode Go/Console OpenAI 호환 API). 키는 Firebase Secret Manager에만 둡니다.
 - 로컬 에뮬레이터는 목 AI·App Check 예외, dev·prod는 실제 AI·App Check Functions 강제입니다.
@@ -31,7 +31,8 @@
 | 교사 Google 로그인 + 학급 대시보드 | 동작 |
 | 교사 세션 리포트 (대화 전문·루브릭·쪽지시험·메모·CSV) | 동작 |
 | 시나리오 빌더 4단계 + 공개 | 동작 |
-| 2022 개정 교육과정 성취기준 드롭다운 (수학·과학) | 동작 |
+| 2022 개정 교육과정 성취기준 드롭다운 (국어·수학·사회·과학·영어) | 동작 |
+| 3~6학년 선택 | 동작 |
 | 성취기준 선택 → 주제 자동 입력·수정 | 동작 |
 | 2단계 AI 개념·오개념 작성 도우미 | 동작 |
 | 3단계 AI 쪽지시험 문제 생성 | 동작 |

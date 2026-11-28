@@ -8,7 +8,7 @@ import { logEvent } from '../shared/logger';
 import { BASE_OPTIONS } from '../shared/options';
 import { parseInput } from '../shared/validate';
 import { failCallable } from '../shared/callable';
-import { PROMPT_VERSION, type TeachingScenario } from '../../../shared/contracts/teaching';
+import { PROMPT_VERSION, SUBJECTS, type TeachingScenario } from '../../../shared/contracts/teaching';
 import type { ScenarioSaveRequest, ScenarioSaveResponse } from '../../../shared/contracts/teacher';
 
 const checkQuestionSchema = z
@@ -52,8 +52,8 @@ const checkQuestionSchema = z
 const scenarioSchema = z.object({
   id: z.string().max(128).optional(),
   title: z.string().trim().min(2).max(60),
-  grade: z.union([z.literal(4), z.literal(5), z.literal(6)]),
-  subject: z.string().trim().min(1).max(20),
+  grade: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+  subject: z.enum([...SUBJECTS]),
   topic: z.string().trim().min(2).max(120),
   standards: z.array(z.string().trim().max(40)).max(5),
   keyConcepts: z
