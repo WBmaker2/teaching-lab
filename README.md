@@ -5,7 +5,7 @@
 - 운영 주소: **https://teaching-lab-wbmaker2.web.app**
 - 개발 주소: **https://teaching-lab-wbmaker2-dev.web.app**
 - Firebase 프로젝트: `teaching-lab-wbmaker2` (prod), `teaching-lab-wbmaker2-dev` (dev)
-- 현재 단계: **Phase 1~4 구현·파일럿 준비 완료 (v0.12.0)**
+- 현재 단계: **Phase 1~4 구현·파일럿 준비 완료 (v0.12.1)**
 - 보안: Firebase App Check(reCAPTCHA Enterprise) 운영 Functions 강제
 - AI: `deepseek-v4.1-flash` (OpenCode Go/Console OpenAI 호환 API). 키는 Firebase Secret Manager에만 둡니다.
 - 로컬 에뮬레이터는 목 AI·App Check 예외, dev·prod는 실제 AI·App Check Functions 강제입니다.
@@ -13,6 +13,7 @@
 - 파일럿 체크리스트: [`docs/PILOT.md`](./docs/PILOT.md)
 - dev/prod 분리 가이드: [`docs/ENVIRONMENTS.md`](./docs/ENVIRONMENTS.md)
 - 10명 부하 테스트 결과: [`docs/LOAD-TEST.md`](./docs/LOAD-TEST.md)
+- 개발 사이트 사용자 테스트: [`docs/USER-TEST-DEV.md`](./docs/USER-TEST-DEV.md)
 - 구현 계획: [`docs/PLAN-DEV-PROD.md`](./docs/PLAN-DEV-PROD.md)
 - 설계문서: [`DESIGN.md`](./DESIGN.md)
 

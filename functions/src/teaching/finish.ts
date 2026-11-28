@@ -12,13 +12,20 @@ import { failCallable, isAiFailure } from '../shared/callable';
 import { reserveQuota } from '../shared/quota';
 import { isMockMode } from '../ai/opencode';
 import { callStructured } from '../ai/parse';
-import { evaluationSchema, quizAnswerSchema, type EvaluationParsed, type QuizAnswerParsed } from '../ai/schemas';
+import {
+  evaluationSchema,
+  quizAnswerSchema,
+  shortAnswerGradeSchema,
+  type EvaluationParsed,
+  type QuizAnswerParsed,
+} from '../ai/schemas';
 import { mockEvaluation, mockQuizAnswers } from '../ai/mock';
 import { conceptsForPrompt, questionsForPrompt, studentExplanationBlock } from '../ai/prompts';
 import { buildQuizResults, buildReport } from './report';
 import {
   INITIAL_UNDERSTANDING,
   type HaniQuizAnswerPayload,
+  type HaniQuizResult,
   type TeachingEvaluation,
   type TeachingScenario,
   type TeachingSession,
@@ -36,6 +43,20 @@ function studentTextsOf(turns: TeachingTurn[]): string[] {
   return turns.filter((turn) => turn.role === 'student').map((turn) => turn.text);
 }
 
+function sentenceEvidence(concept: TeachingScenario['keyConcepts'][number], studentTexts: string[]): string {
+  const tokens = [concept.label, ...(concept.keywords ?? [])].map((token) => token.trim()).filter((token) => token.length >= 2);
+  for (const text of studentTexts) {
+    const sentences = text
+      .split(/[.!?。\n]/)
+      .map((sentence) => sentence.trim())
+      .filter(Boolean);
+    for (const sentence of sentences) {
+      if (tokens.some((token) => sentence.includes(token))) return sentence.slice(0, 200);
+    }
+  }
+  return '';
+}
+
 function normalizeEvaluation(
   parsed: EvaluationParsed,
   scenario: TeachingScenario,
@@ -43,7 +64,8 @@ function normalizeEvaluation(
 ): TeachingEvaluation {
   const concepts = scenario.keyConcepts.map((concept) => {
     const found = parsed.concepts.find((item) => item.id === concept.id);
-    if (!found || found.level === 0) {
+    const fallbackEvidence = sentenceEvidence(concept, studentTexts);
+    if (!found || (found.level === 0 && !fallbackEvidence)) {
       return {
         id: concept.id,
         label: concept.label,
@@ -55,6 +77,16 @@ function normalizeEvaluation(
     }
     const grounded = isGroundedQuote(found.evidence, studentTexts);
     if (!grounded) {
+      if (fallbackEvidence) {
+        return {
+          id: concept.id,
+          label: concept.label,
+          covered: true,
+          level: 1 as const,
+          evidence: fallbackEvidence,
+          comment: '학생 발화에서 개념을 확인해 수준 1로 인정했어요.',
+        };
+      }
       return {
         id: concept.id,
         label: concept.label,
@@ -123,6 +155,10 @@ async function evaluateExplanation(args: {
   return normalizeEvaluation(parsed, scenario, studentTexts);
 }
 
+function isQuizRefusal(answer: string): boolean {
+  return /설명에서\s*못\s*들었어요|잘\s*모르|모르겠|찾지\s*못|직접\s*들은\s*내용이\s*없/.test(answer);
+}
+
 async function askHaniQuiz(args: {
   scenario: TeachingScenario;
   turns: TeachingTurn[];
@@ -139,16 +175,18 @@ async function askHaniQuiz(args: {
     .replaceAll('{{studentText}}', studentTexts.join('\n'))
     .replaceAll('{{questions}}', questionsForPrompt(scenario.checkQuestions));
 
-  const parsed: QuizAnswerParsed = await callStructured({
+  const messages = [
+    {
+      role: 'system' as const,
+      content:
+        '너는 초등학생 하니야. 학생의 설명과 수업 핵심 개념을 함께 사용해 시험에 답한다. 직접 인용이 없어도 개념을 적용해 최선의 답을 한다. 학생이 관련 개념을 설명했다면 "설명에서 못 들었어요"라고 답하지 않는다. JSON만 출력한다.',
+    },
+    { role: 'user' as const, content: prompt },
+  ];
+
+  const first: QuizAnswerParsed = await callStructured({
     schema: quizAnswerSchema,
-    messages: [
-      {
-        role: 'system',
-        content:
-          '너는 초등학생 하니야. 학생의 설명과 수업 핵심 개념을 함께 사용해 시험에 답한다. 직접 인용이 없어도 개념을 적용해 최선의 답을 한다. JSON만 출력한다.',
-      },
-      { role: 'user', content: prompt },
-    ],
+    messages,
     sessionId,
     requestId,
     effort: 'low',
@@ -156,6 +194,49 @@ async function askHaniQuiz(args: {
     maxTokens: 4000,
     usageContext: { uid, kind: 'student', feature: 'teaching_quiz' },
   });
+
+  let parsed = first;
+  const missing = scenario.checkQuestions.filter((question) => {
+    const found = first.answers.find((item) => item.questionId === question.id);
+    return !found || !found.answer.trim() || isQuizRefusal(found.answer);
+  });
+
+  // 학생이 개념을 설명했는데도 AI가 보수적으로 "못 들었어요"라고 답하면
+  // 개념 적용 답변을 한 번 더 요청한다.
+  if (missing.length > 0 && studentTexts.join('').trim().length >= 10) {
+    const retryPrompt = [
+      prompt,
+      '',
+      '[보완 요청]',
+      '위 학생 설명에 질문의 답이 직접 없더라도, 수업 핵심 개념을 적용해 아래 문제에 반드시 답하세요.',
+      '"설명에서 못 들었어요"라고 답하지 마세요.',
+      `다시 답할 문항: ${missing.map((question) => question.id).join(', ')}`,
+    ].join('\n');
+    const retry = await callStructured({
+      schema: quizAnswerSchema,
+      messages: [
+        messages[0],
+        { role: 'user', content: retryPrompt },
+      ],
+      sessionId,
+      requestId,
+      effort: 'low',
+      temperature: 0.1,
+      maxTokens: 4000,
+      usageContext: { uid, kind: 'student', feature: 'teaching_quiz' },
+    });
+    const retryById = new Map(retry.answers.map((item) => [item.questionId, item]));
+    parsed = {
+      answers: scenario.checkQuestions.map((question) => {
+        const current = first.answers.find((item) => item.questionId === question.id);
+        const next = retryById.get(question.id);
+        if ((!current || !current.answer.trim() || isQuizRefusal(current.answer)) && next && !isQuizRefusal(next.answer)) {
+          return next;
+        }
+        return current ?? next ?? { questionId: question.id, answer: '', usedQuote: null, confidence: 'low' as const };
+      }),
+    };
+  }
 
   return {
     answers: scenario.checkQuestions.map((question) => {
@@ -168,6 +249,65 @@ async function askHaniQuiz(args: {
       };
     }),
   };
+}
+
+async function gradeShortAnswers(args: {
+  scenario: TeachingScenario;
+  quiz: HaniQuizResult[];
+  evaluation: TeachingEvaluation;
+  sessionId: string;
+  requestId: string;
+  uid: string;
+}): Promise<HaniQuizResult[]> {
+  const candidates = args.quiz.filter((item) => item.kind === 'short' && !item.correct);
+  if (candidates.length === 0 || !args.evaluation.concepts.some((concept) => concept.level > 0)) {
+    return args.quiz;
+  }
+
+  const items = candidates
+    .map(
+      (item, index) =>
+        `${index + 1}. (${item.questionId})\n문제: ${item.questionText}\n정답: ${item.correctAnswer}\n하니 답: ${item.answer}`,
+    )
+    .join('\n\n');
+  const prompt = [
+    '너는 초등 교사다. 아래 단답형 문항에서 하니의 답이 정답과 의미상 같은지 판단한다.',
+    '- 표현이 달라도 핵심 개념과 결론이 같으면 정답으로 인정한다.',
+    '- 학생이 설명한 개념을 적용해 표현한 답도 정답으로 인정한다.',
+    '- 핵심이 빠졌거나 틀린 내용이 있으면 오답으로 한다.',
+    '- 정답과 허용 가능한 표현을 기준으로 판단한다.',
+    '',
+    '[문항]',
+    items,
+    '',
+    'JSON만 출력: {"results":[{"questionId":"...","correct":true,"reason":"..."}]}',
+  ].join('\n');
+
+  try {
+    const parsed = await callStructured({
+      schema: shortAnswerGradeSchema,
+      messages: [
+        {
+          role: 'system',
+          content: '너는 초등 교사로서 단답형 답의 의미가 정답과 같은지 판단한다. JSON만 출력한다.',
+        },
+        { role: 'user', content: prompt },
+      ],
+      sessionId: args.sessionId,
+      requestId: args.requestId,
+      effort: 'low',
+      temperature: 0.1,
+      maxTokens: 2000,
+      usageContext: { uid: args.uid, kind: 'student', feature: 'teaching_quiz_grade' },
+    });
+    const byId = new Map(parsed.results.map((result) => [result.questionId, result]));
+    return args.quiz.map((item) =>
+      item.kind === 'short' && byId.get(item.questionId)?.correct ? { ...item, correct: true } : item,
+    );
+  } catch (error) {
+    if (!isAiFailure(error)) throw error;
+    return args.quiz;
+  }
 }
 
 export const teachingFinish = onCall(
@@ -262,7 +402,20 @@ export const teachingFinish = onCall(
         answers = mockQuizAnswers(scenario, studentTexts);
       }
 
-      const quiz = buildQuizResults(scenario, answers, studentTexts, evaluation);
+      const exactQuiz = buildQuizResults(scenario, answers, studentTexts, evaluation);
+      const needsShortGrading =
+        !mock &&
+        exactQuiz.some((item) => item.kind === 'short' && !item.correct) &&
+        evaluation.concepts.some((concept) => concept.level > 0);
+      if (needsShortGrading) await reserveQuota(profile.uid, 'student', false);
+      const quiz = await gradeShortAnswers({
+        scenario,
+        quiz: exactQuiz,
+        evaluation,
+        sessionId: sessionRef.id,
+        requestId,
+        uid: profile.uid,
+      });
       const before = Number(session.understanding?.before ?? INITIAL_UNDERSTANDING);
       const report = buildReport({ scenario, evaluation, quiz, before });
 

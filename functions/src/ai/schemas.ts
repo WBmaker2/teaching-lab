@@ -52,6 +52,17 @@ export const quizAnswerSchema = z.object({
     .min(1),
 });
 
+export const shortAnswerGradeSchema = z.object({
+  results: z.array(
+    z.object({
+      questionId: z.string(),
+      correct: z.boolean(),
+      reason: z.string().default(''),
+    }),
+  ),
+});
+
 export type HaniReplyParsed = z.infer<typeof haniReplySchema>;
 export type EvaluationParsed = z.infer<typeof evaluationSchema>;
 export type QuizAnswerParsed = z.infer<typeof quizAnswerSchema>;
+export type ShortAnswerGradeParsed = z.infer<typeof shortAnswerGradeSchema>;
