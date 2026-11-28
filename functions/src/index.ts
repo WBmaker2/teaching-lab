@@ -7,6 +7,7 @@ import { teachingFinish } from './teaching/finish';
 import { teachingRetry } from './teaching/retry';
 import { scenarioSave } from './teaching/scenario';
 import { scenarioDraft } from './teaching/scenarioDraft';
+import { scenarioQuizDraft } from './teaching/scenarioQuizDraft';
 import { saveTeacherNote } from './teaching/teacherNote';
 import { factoryCreateBank } from './factory/create';
 import { factoryExtract } from './factory/extract';
@@ -27,6 +28,7 @@ export {
   teachingRetry,
   scenarioSave,
   scenarioDraft,
+  scenarioQuizDraft,
   saveTeacherNote,
   factoryCreateBank,
   factoryExtract,

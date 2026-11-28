@@ -81,6 +81,32 @@ export interface ScenarioDraftResponse {
   fallback: boolean;
 }
 
+export interface ScenarioQuizDraftRequest {
+  title: string;
+  grade: Grade;
+  subject: string;
+  topic: string;
+  standards: string[];
+  concepts: { label: string; description: string }[];
+  misconceptions: { statement: string; correction: string }[];
+}
+
+export interface ScenarioQuizDraftQuestion {
+  kind: CheckQuestion['kind'];
+  text: string;
+  options: string[];
+  answerIndex?: number;
+  answerText?: string;
+  acceptableAnswers: string[];
+  explanation: string;
+}
+
+export interface ScenarioQuizDraftResponse {
+  questions: ScenarioQuizDraftQuestion[];
+  mock: boolean;
+  fallback: boolean;
+}
+
 export interface TeacherNoteSaveRequest {
   sessionId: string;
   text: string;

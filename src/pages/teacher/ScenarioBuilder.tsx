@@ -141,6 +141,8 @@ export function ScenarioBuilder() {
   const [saving, setSaving] = useState<'draft' | 'published' | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiNotice, setAiNotice] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+  const [quizLoading, setQuizLoading] = useState(false);
+  const [quizNotice, setQuizNotice] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const [error, setError] = useState<AppError | null>(null);
   const [message, setMessage] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -250,6 +252,95 @@ export function ScenarioBuilder() {
       standardsText: code ? `[${code}]` : '',
       topic: standard ? standard.text.slice(0, 120) : previous.topic,
     }));
+  }
+
+  async function handleAiQuiz() {
+    setError(null);
+    setMessage('');
+    setQuizNotice(null);
+
+    if (draft.title.trim().length < 2) {
+      setMessage('1단계에서 수업 제목을 먼저 입력해 주세요.');
+      setStep(1);
+      return;
+    }
+    if (!draft.standardCode && listFromComma(draft.standardsText).length === 0) {
+      setMessage('1단계에서 성취기준을 먼저 선택해 주세요.');
+      setStep(1);
+      return;
+    }
+    if (draft.topic.trim().length < 2) {
+      setMessage('1단계에서 주제를 먼저 입력해 주세요.');
+      setStep(1);
+      return;
+    }
+
+    const hasExisting = draft.questions.some(
+      (question) => question.text.trim() || question.explanation.trim(),
+    );
+    if (
+      hasExisting &&
+      !window.confirm('3단계에 이미 입력한 문제가 있어요. AI 문제로 바꿀까요?\n기존 문제는 사라집니다.')
+    ) {
+      return;
+    }
+
+    setQuizLoading(true);
+    try {
+      const result = await api.scenarioQuizDraft({
+        title: draft.title.trim(),
+        grade: draft.grade,
+        subject: draft.subject,
+        topic: draft.topic.trim(),
+        standards: draft.standardCode
+          ? [`[${draft.standardCode}]`]
+          : listFromComma(draft.standardsText),
+        concepts: draft.concepts
+          .filter((concept) => concept.label.trim() || concept.description.trim())
+          .map((concept) => ({
+            label: concept.label.trim(),
+            description: concept.description.trim(),
+          })),
+        misconceptions: draft.misconceptions
+          .filter((misconception) => misconception.statement.trim() || misconception.correction.trim())
+          .map((misconception) => ({
+            statement: misconception.statement.trim(),
+            correction: misconception.correction.trim(),
+          })),
+      });
+      setDraft((previous) => ({
+        ...previous,
+        questions: result.questions.map((question, index) => ({
+          id: `q${index + 1}-${suffix()}`,
+          kind: question.kind,
+          text: question.text,
+          options:
+            question.kind === 'ox'
+              ? ['O', 'X']
+              : question.kind === 'choice'
+                ? question.options
+                : [],
+          ...(question.kind === 'short' ? {} : { answerIndex: question.answerIndex ?? 0 }),
+          ...(question.answerText ? { answerText: question.answerText } : {}),
+          acceptableAnswers: question.acceptableAnswers,
+          acceptableAnswersText: question.acceptableAnswers.join(', '),
+          explanation: question.explanation,
+        })),
+      }));
+      setQuizNotice({
+        tone: 'info',
+        text: result.fallback
+          ? 'AI 연결이 어려워 기본 문제로 채웠어요. 내용을 꼭 확인해 주세요.'
+          : result.mock
+            ? '에뮬레이터 기본 문제로 채웠어요. 실제 AI에서는 더 구체적인 문제가 나옵니다.'
+            : 'AI가 쪽지시험 3문항을 만들었어요. 발문·선택지·정답·해설을 확인하고 수정하세요.',
+      });
+    } catch (caught) {
+      const appError = toAppError(caught);
+      setQuizNotice({ tone: 'error', text: appError.message });
+    } finally {
+      setQuizLoading(false);
+    }
   }
 
   async function handleAiDraft() {
@@ -872,11 +963,39 @@ export function ScenarioBuilder() {
 
             {step === 3 && (
               <div className="stack stack--lg">
-                <div>
-                  <h2 className="display" style={{ fontSize: '1.4rem' }}>
-                    3. 쪽지시험
-                  </h2>
-                  <p className="small muted">공개하려면 3문항이 필요해요. 하니는 학생 설명에서 근거를 찾아 답합니다.</p>
+                <div className="row row--between" style={{ gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  <div>
+                    <h2 className="display" style={{ fontSize: '1.4rem' }}>
+                      3. 쪽지시험
+                    </h2>
+                    <p className="small muted">
+                      공개하려면 3문항이 필요해요. 하니는 학생 설명에서 근거를 찾아 답합니다.
+                    </p>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      onClick={handleAiQuiz}
+                      disabled={quizLoading}
+                      aria-busy={quizLoading}
+                    >
+                      <Icon name="sparkle" width={16} height={16} />
+                      {quizLoading ? 'AI가 문제를 만드는 중...' : '인공지능으로 문제 생성'}
+                    </button>
+                    <p className="tiny muted" style={{ marginTop: 6, maxWidth: 280 }}>
+                      1·2단계의 성취기준·개념·오개념을 바탕으로 3문항 초안을 만듭니다.
+                    </p>
+                    {quizNotice && (
+                      <p
+                        className={`tiny ${quizNotice.tone === 'error' ? 'text-danger' : 'muted'}`}
+                        role="status"
+                        style={{ marginTop: 6, maxWidth: 280, marginLeft: 'auto' }}
+                      >
+                        {quizNotice.text}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <div className="stack">
                   {draft.questions.map((question, index) => (
