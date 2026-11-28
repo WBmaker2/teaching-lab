@@ -20,12 +20,15 @@ export function buildQuizResults(
   scenario: TeachingScenario,
   payload: HaniQuizAnswerPayload,
   studentTexts: string[],
+  evaluation?: TeachingEvaluation,
 ): HaniQuizResult[] {
+  const canApplyConcept = evaluation?.concepts.some((concept) => concept.level > 0) ?? false;
   return scenario.checkQuestions.map((question: CheckQuestion) => {
     const answer = payload.answers.find((item) => item.questionId === question.id);
     const usedQuote = answer?.usedQuote ?? null;
     const grounded = isGroundedQuote(usedQuote, studentTexts);
     const text = answer?.answer?.trim() || '설명에서 못 들었어요';
+    const rawCorrect = gradeQuizAnswer(question, text);
     return {
       questionId: question.id,
       kind: question.kind,
@@ -34,7 +37,7 @@ export function buildQuizResults(
       answer: text,
       usedQuote,
       grounded,
-      correct: gradeQuizAnswer(question, text),
+      correct: rawCorrect && (grounded || canApplyConcept),
       confidence: answer?.confidence ?? 'low',
       correctAnswer: correctAnswerLabel(question),
       explanation: question.explanation,
@@ -82,10 +85,11 @@ export function buildReport(args: {
   const nextSteps: string[] = [];
   const firstGap = gaps[0];
   if (firstGap) nextSteps.push(`‘${firstGap.label}’ 내용을 넣어 다시 설명해 보세요.`);
-  if (quiz.some((item) => !item.grounded)) {
-    nextSteps.push('하니가 근거를 찾지 못한 문제를 내 말로 다시 설명해 보세요.');
-  } else if (quiz.some((item) => !item.correct)) {
-    nextSteps.push('하니가 틀린 문제의 답을 직접 설명해 보세요.');
+  if (quiz.some((item) => !item.correct)) {
+    nextSteps.push('하니가 틀린 문제의 답을 내 말로 다시 설명해 보세요.');
+  }
+  if (quiz.some((item) => !item.grounded && item.correct)) {
+    nextSteps.push('개념으로 맞힌 문제도 내 설명의 근거를 함께 말하면 더 좋아요.');
   }
   if (nextSteps.length < 2) nextSteps.push('하니에게 ‘왜 그런지’를 한 번 더 말해 보세요.');
   if (nextSteps.length < 2) nextSteps.push('하니에게 다른 예를 하나 더 들어 설명해 보세요.');

@@ -135,6 +135,7 @@ async function askHaniQuiz(args: {
   if (isMockMode()) return mockQuizAnswers(scenario, studentTexts);
 
   const prompt = quizTemplate
+    .replaceAll('{{concepts}}', conceptsForPrompt(scenario.keyConcepts))
     .replaceAll('{{studentText}}', studentTexts.join('\n'))
     .replaceAll('{{questions}}', questionsForPrompt(scenario.checkQuestions));
 
@@ -143,7 +144,8 @@ async function askHaniQuiz(args: {
     messages: [
       {
         role: 'system',
-        content: '너는 초등학생 하니야. 학생의 설명만 사용해 시험에 답한다. 설명에 없는 내용은 모른다고 답한다. JSON만 출력한다.',
+        content:
+          '너는 초등학생 하니야. 학생의 설명과 수업 핵심 개념을 함께 사용해 시험에 답한다. 직접 인용이 없어도 개념을 적용해 최선의 답을 한다. JSON만 출력한다.',
       },
       { role: 'user', content: prompt },
     ],
@@ -224,37 +226,43 @@ export const teachingFinish = onCall(
       const studentTexts = studentTextsOf(turns);
       let aiFallback = false;
 
-      let evaluation: TeachingEvaluation;
-      try {
-        evaluation = await evaluateExplanation({
+      // 평가와 쪽지시험은 서로 독립적이므로 병렬로 실행해 대기 시간을 줄인다.
+      const [evaluationResult, answersResult] = await Promise.allSettled([
+        evaluateExplanation({
           scenario,
           turns,
           sessionId: sessionRef.id,
           requestId,
           uid: profile.uid,
-        });
-      } catch (error) {
-        if (!isAiFailure(error)) throw error;
+        }),
+        askHaniQuiz({
+          scenario,
+          turns,
+          sessionId: sessionRef.id,
+          requestId,
+          uid: profile.uid,
+        }),
+      ] as const);
+
+      let evaluation: TeachingEvaluation;
+      if (evaluationResult.status === 'fulfilled') {
+        evaluation = evaluationResult.value;
+      } else {
+        if (!isAiFailure(evaluationResult.reason)) throw evaluationResult.reason;
         aiFallback = true;
         evaluation = mockEvaluation(scenario, studentTexts);
       }
 
       let answers: HaniQuizAnswerPayload;
-      try {
-        answers = await askHaniQuiz({
-          scenario,
-          turns,
-          sessionId: sessionRef.id,
-          requestId,
-          uid: profile.uid,
-        });
-      } catch (error) {
-        if (!isAiFailure(error)) throw error;
+      if (answersResult.status === 'fulfilled') {
+        answers = answersResult.value;
+      } else {
+        if (!isAiFailure(answersResult.reason)) throw answersResult.reason;
         aiFallback = true;
         answers = mockQuizAnswers(scenario, studentTexts);
       }
 
-      const quiz = buildQuizResults(scenario, answers, studentTexts);
+      const quiz = buildQuizResults(scenario, answers, studentTexts, evaluation);
       const before = Number(session.understanding?.before ?? INITIAL_UNDERSTANDING);
       const report = buildReport({ scenario, evaluation, quiz, before });
 

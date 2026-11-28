@@ -377,10 +377,10 @@ export function SessionReport() {
                           </div>
                           <span
                             className={`result-verdict result-verdict--${
-                              !item.grounded ? 'ungrounded' : item.correct ? 'ok' : 'no'
+                              item.correct ? 'ok' : item.grounded ? 'no' : 'ungrounded'
                             }`}
                           >
-                            {!item.grounded ? '근거 없음' : item.correct ? '정답' : '오답'}
+                            {item.correct ? (item.grounded ? '정답' : '개념으로 정답') : item.grounded ? '오답' : '근거 없음'}
                           </span>
                         </div>
                         <div className="result-card__answer">

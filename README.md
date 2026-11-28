@@ -5,7 +5,7 @@
 - 운영 주소: **https://teaching-lab-wbmaker2.web.app**
 - 개발 주소: **https://teaching-lab-wbmaker2-dev.web.app**
 - Firebase 프로젝트: `teaching-lab-wbmaker2` (prod), `teaching-lab-wbmaker2-dev` (dev)
-- 현재 단계: **Phase 1~4 구현·파일럿 준비 완료 (v0.10.0)**
+- 현재 단계: **Phase 1~4 구현·파일럿 준비 완료 (v0.11.0)**
 - 보안: Firebase App Check(reCAPTCHA Enterprise) 운영 Functions 강제
 - AI: `deepseek-v4.1-flash` (OpenCode Go/Console OpenAI 호환 API). 키는 Firebase Secret Manager에만 둡니다.
 - 로컬 에뮬레이터는 목 AI·App Check 예외, dev·prod는 실제 AI·App Check Functions 강제입니다.
@@ -36,6 +36,7 @@
 | 2단계 AI 개념·오개념 작성 도우미 | 동작 |
 | 3단계 AI 쪽지시험 문제 생성 | 동작 |
 | 공개 완료 팝업·교사용 학생 체험 | 동작 |
+| 쪽지시험 진행 화면·개념 적용 채점 | 동작 |
 | 학급 생성·6자리 코드·QR·학생 명단·CSV | 동작 |
 | 문제 제작소 (지문 → AI 초안 → 품질 검수 → 승인 → JSON/CSV) | 동작 (텍스트·이미지 지문) |
 | 교과서 사진 → 지문 텍스트 추출 | 동작 (원본 미저장) |

@@ -132,7 +132,7 @@ export function Landing() {
               <PaperCard className="step-card reveal reveal--delay-2">
                 <span className="step-card__num">03</span>
                 <h3>쪽지시험으로 확인해요</h3>
-                <p>하니가 학생의 설명만 보고 3문제를 풀어요. 근거 없는 정답은 인정하지 않아요.</p>
+                <p>하니가 학생의 설명과 배운 개념으로 3문제를 풀어요. 직접 인용이 없어도 개념을 적용한 정답은 인정해요.</p>
               </PaperCard>
             </div>
           </div>

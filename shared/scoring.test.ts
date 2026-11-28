@@ -92,16 +92,16 @@ describe('gradeQuizAnswer', () => {
 });
 
 describe('점수 계산', () => {
-  it('근거가 검증된 정답만 쪽지시험 점수에 들어간다', () => {
+  it('직접 인용이 없어도 개념을 적용해 맞힌 정답은 점수에 들어간다', () => {
     expect(quizScoreOf([{ grounded: true, correct: true }])).toBe(100);
-    expect(quizScoreOf([{ grounded: false, correct: true }])).toBe(0);
+    expect(quizScoreOf([{ grounded: false, correct: true }])).toBe(100);
     expect(
       quizScoreOf([
         { grounded: true, correct: true },
         { grounded: false, correct: true },
         { grounded: true, correct: false },
       ]),
-    ).toBe(33);
+    ).toBe(67);
   });
 
   it('개념 점수는 수준 0/1/2를 0/50/100으로 바꾼다', () => {

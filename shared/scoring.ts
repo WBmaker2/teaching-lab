@@ -72,10 +72,10 @@ export interface QuizGradingInput {
   correct: boolean;
 }
 
-/** 근거가 검증된 정답만 점수로 인정한다. */
+/** 정답이면 인정한다. 직접 인용이 없어도 개념을 적용해 맞힌 문제는 정답이다. */
 export function quizScoreOf(results: QuizGradingInput[]): number {
   if (results.length === 0) return 0;
-  const earned = results.filter((r) => r.grounded && r.correct).length;
+  const earned = results.filter((r) => r.correct).length;
   return Math.round((earned / results.length) * 100);
 }
 

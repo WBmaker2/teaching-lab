@@ -52,6 +52,7 @@ export function Session() {
   const [sending, setSending] = useState(false);
   const [pendingText, setPendingText] = useState('');
   const [finishing, setFinishing] = useState(false);
+  const [finishElapsed, setFinishElapsed] = useState(0);
   const [error, setError] = useState<AppError | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -122,6 +123,16 @@ export function Session() {
       setConfirmOpen(true);
     }
   }, [turnCount]);
+
+  useEffect(() => {
+    if (!finishing) {
+      setFinishElapsed(0);
+      return undefined;
+    }
+    const started = Date.now();
+    const timer = window.setInterval(() => setFinishElapsed(Date.now() - started), 400);
+    return () => window.clearInterval(timer);
+  }, [finishing]);
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -230,6 +241,18 @@ export function Session() {
       </div>
     );
   }
+
+  const solveStages = [
+    '내 설명을 읽고 있어요',
+    '1번 문제 푸는 중',
+    '2번 문제 푸는 중',
+    '3번 문제 푸는 중',
+    '답을 정리하고 있어요',
+  ];
+  const solveStage =
+    finishElapsed < 3500 ? 0 : finishElapsed < 11000 ? 1 : finishElapsed < 19000 ? 2 : finishElapsed < 27000 ? 3 : 4;
+  const solveQuestion = solveStage >= 1 && solveStage <= 3 ? scenario?.checkQuestions[solveStage - 1] : null;
+  const solveProgress = Math.min(92, Math.round((finishElapsed / 32000) * 100));
 
   return (
     <div className="session-page">
@@ -364,64 +387,106 @@ export function Session() {
         onClose={() => {
           if (!finishing) setConfirmOpen(false);
         }}
-        title="하니의 쪽지시험을 볼까요?"
+        title={finishing ? '하니가 쪽지시험을 푸는 중' : '하니의 쪽지시험을 볼까요?'}
         footer={
-          <>
-            <StickerButton
-              type="button"
-              variant="ghost"
-              onClick={() => setConfirmOpen(false)}
-              disabled={finishing}
-            >
-              조금 더 설명하기
-            </StickerButton>
-            <StickerButton
-              type="button"
-              variant="primary"
-              pulse={!finishing}
-              loading={finishing}
-              onClick={handleFinish}
-            >
-              {finishing ? '하니가 시험 보는 중' : '하니 시험 보기'}
-            </StickerButton>
-          </>
+          finishing ? undefined : (
+            <>
+              <StickerButton
+                type="button"
+                variant="ghost"
+                onClick={() => setConfirmOpen(false)}
+              >
+                조금 더 설명하기
+              </StickerButton>
+              <StickerButton
+                type="button"
+                variant="primary"
+                pulse
+                onClick={handleFinish}
+              >
+                하니 시험 보기
+              </StickerButton>
+            </>
+          )
         }
       >
-        <div className="stack">
-          <div className="row" style={{ gap: 12 }}>
-            <HaniAvatar mood="thinking" size="lg" float />
-            <div>
-              <p>
-                지금까지 <strong>{turnCount}번</strong> 설명했어요.
-                {atLimit ? ' 8번을 모두 채웠어요.' : ' 지금 마치면 하니는 이 설명만 보고 시험을 봐요.'}
-              </p>
-              <p className="small muted" style={{ marginTop: 4 }}>
-                하니의 답에 근거가 없으면 정답으로 인정하지 않아요.
-              </p>
+        {finishing ? (
+          <div className="quiz-solving" aria-live="polite">
+            <div className="quiz-solving__head">
+              <HaniAvatar mood="thinking" size="lg" float />
+              <div>
+                <h3 className="quiz-solving__title">{solveStages[solveStage]}</h3>
+                <p className="small muted" style={{ marginTop: 4 }}>
+                  하니가 내 설명을 읽고 문제를 하나씩 풀고 있어요.
+                </p>
+              </div>
             </div>
-          </div>
-          {scenario && (
-            <div className="chip-row">
-              {scenario.keyConcepts.map((concept) => (
-                <ConceptChip
-                  key={concept.id}
-                  label={concept.label}
-                  state={conceptState(concept.keywords?.length ? concept.keywords : [concept.label], studentTexts)}
-                />
-              ))}
+            <div className="quiz-solving__steps">
+              {(scenario?.checkQuestions ?? []).map((question, index) => {
+                const stage = index + 1;
+                const state = solveStage > stage ? 'done' : solveStage === stage ? 'current' : 'upcoming';
+                return (
+                  <div key={question.id} className={`quiz-solving__step is-${state}`}>
+                    <span className="quiz-solving__num">{state === 'done' ? '✓' : stage}</span>
+                    <span>{stage}번 문제</span>
+                    {state === 'done' && <span className="tiny muted">풀었어요</span>}
+                    {state === 'current' && <span className="tiny">푸는 중</span>}
+                  </div>
+                );
+              })}
             </div>
-          )}
-          <div className="alert alert--sun">
-            <span className="alert__icon" aria-hidden="true">i</span>
-            <div>시험을 보면 이번 설명은 마무리돼요. 결과를 본 뒤 내 기록에서 확인할 수 있어요.</div>
-          </div>
-          {error && <Alert requestId={error.requestId}>{error.message}</Alert>}
-          {finishing && (
-            <p className="small muted" aria-live="polite">
-              하니가 내 설명을 읽고 3문제를 푸는 중이에요. 잠시만 기다려 주세요.
+            {solveQuestion && (
+              <div className="quiz-solving__question">
+                <span className="tiny muted">지금 보는 문제</span>
+                <p>{solveQuestion.text}</p>
+              </div>
+            )}
+            <div
+              className="solve-bar"
+              role="progressbar"
+              aria-label="하니의 쪽지시험 진행률"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={solveProgress}
+            >
+              <span style={{ width: `${solveProgress}%` }} />
+            </div>
+            <p className="tiny muted">
+              평가와 쪽지시험을 함께 준비하고 있어요. 보통 30~60초 걸려요.
             </p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="stack">
+            <div className="row" style={{ gap: 12 }}>
+              <HaniAvatar mood="thinking" size="lg" float />
+              <div>
+                <p>
+                  지금까지 <strong>{turnCount}번</strong> 설명했어요.
+                  {atLimit ? ' 8번을 모두 채웠어요.' : ' 지금 마치면 하니는 이 설명을 바탕으로 시험을 봐요.'}
+                </p>
+                <p className="small muted" style={{ marginTop: 4 }}>
+                  직접 인용이 없어도 설명한 개념을 적용해 답할 수 있어요.
+                </p>
+              </div>
+            </div>
+            {scenario && (
+              <div className="chip-row">
+                {scenario.keyConcepts.map((concept) => (
+                  <ConceptChip
+                    key={concept.id}
+                    label={concept.label}
+                    state={conceptState(concept.keywords?.length ? concept.keywords : [concept.label], studentTexts)}
+                  />
+                ))}
+              </div>
+            )}
+            <div className="alert alert--sun">
+              <span className="alert__icon" aria-hidden="true">i</span>
+              <div>시험을 보면 이번 설명은 마무리돼요. 결과를 본 뒤 내 기록에서 확인할 수 있어요.</div>
+            </div>
+            {error && <Alert requestId={error.requestId}>{error.message}</Alert>}
+          </div>
+        )}
       </Modal>
     </div>
   );

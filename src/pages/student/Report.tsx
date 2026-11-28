@@ -136,7 +136,7 @@ export function Report() {
               </p>
               <UnderstandingMeter before={report.understandingBefore} after={report.understandingAfter} />
               <p className="tiny muted" style={{ marginTop: 10 }}>
-                이해도는 하니가 시험에서 고른 근거와 내 설명을 함께 계산한 결과예요.
+                이해도는 하니가 시험에서 고른 근거와 개념 이해를 함께 계산한 결과예요.
               </p>
             </PaperCard>
 
@@ -217,16 +217,20 @@ export function Report() {
                 하니의 쪽지시험 결과
               </h2>
               <span className="tiny muted">
-                근거가 확인된 정답 {quiz.filter((item) => item.grounded && item.correct).length} / {quiz.length}
+                정답 {quiz.filter((item) => item.correct).length} / {quiz.length}
               </span>
             </div>
             <div className="result-list">
               {quiz.map((item, index) => {
-                const verdict = !item.grounded
-                  ? { tone: 'ungrounded', label: '근거 없음', icon: 'alert' as const }
-                  : item.correct
-                    ? { tone: 'ok', label: '정답', icon: 'check' as const }
-                    : { tone: 'no', label: '다시 생각', icon: 'close' as const };
+                const verdict = item.correct
+                  ? {
+                      tone: 'ok',
+                      label: item.grounded ? '정답' : '개념으로 정답',
+                      icon: 'check' as const,
+                    }
+                  : item.grounded
+                    ? { tone: 'no', label: '다시 생각', icon: 'close' as const }
+                    : { tone: 'ungrounded', label: '근거 없음', icon: 'alert' as const };
                 return (
                   <PaperCard key={item.questionId} className="result-card">
                     <div className="result-card__head">
@@ -247,8 +251,12 @@ export function Report() {
                       <strong>하니의 답</strong>
                       {item.answer}
                     </div>
-                    {item.usedQuote ? (
-                      <div className={`quote${item.grounded ? '' : ' quote--none'}`}>“{item.usedQuote}”</div>
+                    {item.usedQuote && item.grounded ? (
+                      <div className="quote">“{item.usedQuote}”</div>
+                    ) : item.correct ? (
+                      <div className="quote">
+                        직접 인용한 문장은 확인되지 않았지만, 수업 개념을 적용해 정답을 골랐어요.
+                      </div>
                     ) : (
                       <div className="quote quote--none">학생 설명에서 근거를 찾지 못했어요.</div>
                     )}

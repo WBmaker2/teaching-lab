@@ -140,7 +140,7 @@ export function LessonIntro() {
               <ol className="lesson-steps">
                 <li>하니의 생각을 먼저 듣고, 어디가 틀렸는지 찾아봐요.</li>
                 <li>내 말로 4~8번 설명해요. 하니가 이유와 예시를 물어봐요.</li>
-                <li>하니가 네 설명만 보고 쪽지시험을 봐요. 결과는 함께 확인해요.</li>
+                <li>하니가 네 설명과 배운 개념으로 쪽지시험을 봐요. 결과는 함께 확인해요.</li>
               </ol>
 
               <div className="chip-row" style={{ marginBottom: 18 }}>

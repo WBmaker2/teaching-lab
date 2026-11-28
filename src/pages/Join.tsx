@@ -217,7 +217,7 @@ export function Join() {
                   </div>
                   <div className="row" style={{ gap: 10 }}>
                     <Icon name="target" width={19} height={19} />
-                    <strong className="small">쪽지시험 근거는 내 설명에서만 찾아요</strong>
+                    <strong className="small">쪽지시험은 내 설명과 배운 개념을 함께 봐요</strong>
                   </div>
                 </div>
               </PaperCard>

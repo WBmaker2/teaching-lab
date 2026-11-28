@@ -239,10 +239,11 @@ function inferChoiceAnswer(question: CheckQuestion, quote: string | null): strin
 }
 
 /**
- * 학생의 설명에서만 근거를 찾아 하니의 답을 만든다.
+ * 학생 설명에 직접 근거가 있으면 인용하고, 없으면 배운 개념으로 답한다.
  * 설명이 오개념을 담고 있으면 하니도 그 오개념대로 답한다.
  */
 export function mockQuizAnswers(scenario: TeachingScenario, studentTexts: string[]): HaniQuizAnswerPayload {
+  const hasExplanation = studentTexts.join('').replace(/\s/g, '').length >= 20;
   const answers = scenario.checkQuestions.map((question) => {
     const pattern =
       question.kind === 'ox'
@@ -251,7 +252,11 @@ export function mockQuizAnswers(scenario: TeachingScenario, studentTexts: string
           ? /(조각|피자|나누)/
           : /(1\/4|1\/8|분모|조각|나누)/;
     const quote = sentenceWith(studentTexts, pattern);
-    const answer = quote ? inferChoiceAnswer(question, quote) : '설명에서 못 들었어요';
+    const answer = quote
+      ? inferChoiceAnswer(question, quote)
+      : hasExplanation
+        ? correctAnswerLabel(question)
+        : '설명에서 못 들었어요';
     return {
       questionId: question.id,
       answer,

@@ -82,7 +82,7 @@ export function Quiz() {
               <div>
                 <span className="eyebrow">하니의 쪽지시험</span>
                 <h1 className="display" style={{ fontSize: 'clamp(1.6rem, 3vw, 2.1rem)', marginTop: 6 }}>
-                  하니가 네 설명만 보고 답했어요
+                  하니가 네 설명과 개념으로 답했어요
                 </h1>
               </div>
               <div className="quiz-dots" aria-label={`${quiz.length}문제 중 ${step + 1}번째`}>
@@ -119,12 +119,16 @@ export function Quiz() {
 
               <div className="quiz-answer">
                 <div className="quiz-answer__head">
-                  <HaniAvatar mood={current.grounded ? 'thinking' : 'stuck'} />
+                  <HaniAvatar mood={current.correct ? 'aha' : current.grounded ? 'thinking' : 'stuck'} />
                   <div>
                     <strong className="small">하니의 답</strong>
                     <div>
-                      <Badge tone={current.grounded ? 'teal' : 'sun'}>
-                        {current.grounded ? '설명에서 근거를 찾음' : '근거를 찾지 못함'}
+                      <Badge tone={current.correct ? 'teal' : 'sun'}>
+                        {current.grounded
+                          ? '설명에서 근거를 찾음'
+                          : current.correct
+                            ? '개념을 적용해 답함'
+                            : '근거를 찾지 못함'}
                       </Badge>
                     </div>
                   </div>
@@ -141,9 +145,13 @@ export function Quiz() {
                   <div className="quote quote--none">
                     하니가 “{current.usedQuote}”라고 인용했지만, 네 설명에서 정확히 찾지 못했어요.
                   </div>
+                ) : current.correct ? (
+                  <div className="quote">
+                    학생 설명에서 직접 인용한 문장은 없지만, 수업에서 배운 개념을 적용해 답했어요.
+                  </div>
                 ) : (
                   <div className="quote quote--none">
-                    하니가 네 설명에서 근거를 찾지 못해 “설명에서 못 들었어요”라고 답했어요.
+                    하니가 개념을 적용해 보았지만, 네 설명에서 직접 근거는 찾지 못했어요.
                   </div>
                 )}
               </div>
