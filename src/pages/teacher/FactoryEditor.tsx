@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { SiteFooter, SiteHeader } from '../../components/layout/SiteShell';
@@ -66,6 +66,7 @@ export function FactoryEditor() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [target, setTarget] = useState<'student' | 'hani'>('student');
   const [reloadKey, setReloadKey] = useState(0);
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
 
   const [count, setCount] = useState(5);
   const [mix, setMix] = useState({ choice: 5, ox: 0, short: 0 });
@@ -136,6 +137,22 @@ export function FactoryEditor() {
       else next.add(id);
       return next;
     });
+  }
+
+  const allSelected = questions.length > 0 && questions.every((question) => selected.has(question.id));
+  const selectedCount = questions.filter((question) => selected.has(question.id)).length;
+  const someSelected = selectedCount > 0 && !allSelected;
+
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = someSelected;
+  }, [someSelected]);
+
+  function toggleAll() {
+    if (allSelected) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(questions.map((question) => question.id)));
+    }
   }
 
   async function handleGenerate() {
@@ -579,9 +596,25 @@ export function FactoryEditor() {
 
               <PaperCard>
                 <div className="row row--between" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-                  <h2 className="display" style={{ fontSize: '1.2rem' }}>
-                    문항 검수
-                  </h2>
+                  <div className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <h2 className="display" style={{ fontSize: '1.2rem' }}>
+                      문항 검수
+                    </h2>
+                    <label className="inline-radio" style={{ gap: 6 }}>
+                      <input
+                        ref={selectAllRef}
+                        type="checkbox"
+                        checked={allSelected}
+                        onChange={toggleAll}
+                        disabled={questions.length === 0 || reviewing}
+                        aria-label="전체 문항 선택"
+                      />
+                      전체 선택
+                    </label>
+                    <span className="tiny muted">
+                      {selectedCount}/{questions.length} 선택
+                    </span>
+                  </div>
                   <div className="row" style={{ gap: 6 }}>
                     <button
                       type="button"
@@ -594,7 +627,7 @@ export function FactoryEditor() {
                     <button
                       type="button"
                       className="btn btn--sm"
-                      disabled={reviewing || selected.size === 0}
+                      disabled={reviewing || selectedCount === 0}
                       onClick={() => handleStatus([...selected], 'approved')}
                     >
                       선택 승인
@@ -602,7 +635,7 @@ export function FactoryEditor() {
                     <button
                       type="button"
                       className="btn btn--sm"
-                      disabled={reviewing || selected.size === 0}
+                      disabled={reviewing || selectedCount === 0}
                       onClick={() => handleStatus([...selected], 'rejected')}
                     >
                       선택 반려
