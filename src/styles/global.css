@@ -3746,3 +3746,7 @@ svg {
     width: 100%;
   }
 }
+
+.modal--wide {
+  max-width: 760px;
+}

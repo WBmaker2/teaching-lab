@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { SiteFooter, SiteHeader } from '../../components/layout/SiteShell';
 import { Alert } from '../../components/ui/Alert';
+import { HaniAvatar } from '../../components/ui/HaniAvatar';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, EmptyState, PaperCard } from '../../components/ui/PaperCard';
 import { Modal } from '../../components/ui/Modal';
@@ -14,6 +15,7 @@ import { api } from '../../lib/functions';
 import { toAppError } from '../../lib/errors';
 import { csvTimestamp, downloadCsv, downloadJson, type CsvCell } from '../../lib/csv';
 import { dateLabel } from '../../lib/profile';
+import { QuestionPreviewModal } from '../../components/teacher/QuestionPreviewModal';
 import type { QuestionBank, QuestionDraft, QuestionStatus } from '../../../shared/contracts/factory';
 
 type BankWithId = QuestionBank & { id: string };
@@ -67,6 +69,10 @@ export function FactoryEditor() {
   const [target, setTarget] = useState<'student' | 'hani'>('student');
   const [reloadKey, setReloadKey] = useState(0);
   const selectAllRef = useRef<HTMLInputElement | null>(null);
+  const [approvedNoticeOpen, setApprovedNoticeOpen] = useState(false);
+  const [approvedNoticeCount, setApprovedNoticeCount] = useState(0);
+  const [approvedNoticeIds, setApprovedNoticeIds] = useState<string[]>([]);
+  const [previewIds, setPreviewIds] = useState<string[] | null>(null);
 
   const [count, setCount] = useState(5);
   const [mix, setMix] = useState({ choice: 5, ox: 0, short: 0 });
@@ -147,12 +153,27 @@ export function FactoryEditor() {
     if (selectAllRef.current) selectAllRef.current.indeterminate = someSelected;
   }, [someSelected]);
 
+  const previewTargetIds = selectedCount > 0 ? [...selected] : questions.map((question) => question.id);
+  const previewQuestions = useMemo(
+    () =>
+      (previewIds ?? [])
+        .map((id) => questions.find((question) => question.id === id))
+        .filter((question): question is QuestionWithId => Boolean(question)),
+    [previewIds, questions],
+  );
+
   function toggleAll() {
     if (allSelected) {
       setSelected(new Set());
     } else {
       setSelected(new Set(questions.map((question) => question.id)));
     }
+  }
+
+  function openPreview(ids: string[]) {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return;
+    setPreviewIds(unique);
   }
 
   async function handleGenerate() {
@@ -210,7 +231,13 @@ export function FactoryEditor() {
     setReviewing(true);
     try {
       const result = await api.factoryReview({ bankId: bank.id, questionIds: ids, status });
-      setMessage(`${result.updated}문항을 ${STATUS_LABEL[status]} 처리했어요.`);
+      if (status === 'approved') {
+        setApprovedNoticeCount(result.updated);
+        setApprovedNoticeIds([...ids]);
+        setApprovedNoticeOpen(true);
+      } else {
+        setMessage(`${result.updated}문항을 ${STATUS_LABEL[status]} 처리했어요.`);
+      }
       setSelected(new Set());
       setReloadKey((key) => key + 1);
     } catch (caught) {
@@ -619,6 +646,16 @@ export function FactoryEditor() {
                     <button
                       type="button"
                       className="btn btn--sm"
+                      disabled={questions.length === 0 || reviewing}
+                      onClick={() => openPreview(previewTargetIds)}
+                      title={selectedCount > 0 ? '선택한 문항을 학생처럼 풀어봐요' : '전체 문항을 학생처럼 풀어봐요'}
+                    >
+                      <Icon name="pencil" width={16} height={16} />
+                      학생처럼 풀어보기 ({previewTargetIds.length})
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--sm"
                       disabled={reviewing || quality80.length === 0}
                       onClick={() => handleStatus(quality80.map((question) => question.id), 'approved')}
                     >
@@ -929,6 +966,49 @@ export function FactoryEditor() {
           </div>
         )}
       </Modal>
+
+      <Modal
+        open={approvedNoticeOpen}
+        onClose={() => setApprovedNoticeOpen(false)}
+        title="승인이 완료되었습니다."
+        footer={
+          <button type="button" className="btn" onClick={() => setApprovedNoticeOpen(false)}>
+            닫기
+          </button>
+        }
+      >
+        <div className="stack">
+          <div className="row" style={{ gap: 12, alignItems: 'center' }}>
+            <HaniAvatar mood="aha" size="lg" decorative />
+            <div>
+              <strong className="display" style={{ fontSize: '1.2rem' }}>
+                {approvedNoticeCount}문항을 승인했어요.
+              </strong>
+              <p className="small muted" style={{ marginTop: 4 }}>
+                이제 학생 도전 문제나 하니 쪽지시험으로 보낼 수 있어요.
+              </p>
+            </div>
+          </div>
+          <StickerButton
+            type="button"
+            variant="primary"
+            size="lg"
+            block
+            pulse={approvedNoticeCount > 0}
+            disabled={approvedNoticeCount === 0}
+            onClick={() => {
+              setApprovedNoticeOpen(false);
+              openPreview(approvedNoticeIds);
+            }}
+          >
+            승인한 문항 학생처럼 풀어보기
+          </StickerButton>
+        </div>
+      </Modal>
+
+      {previewIds && previewQuestions.length > 0 && (
+        <QuestionPreviewModal open questions={previewQuestions} onClose={() => setPreviewIds(null)} />
+      )}
     </div>
   );
 }
