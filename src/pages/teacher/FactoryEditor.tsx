@@ -430,13 +430,14 @@ export function FactoryEditor() {
                     AI 초안
                   </Badge>
                 </div>
-                <div className="builder-grid">
+                <div className="factory-count-grid">
                   <div className="field">
-                    <label htmlFor="factory-count">문항 수</label>
+                    <label className="field-title" htmlFor="factory-count">문항 수</label>
                     <input
                       id="factory-count"
-                      className="input"
+                      className="input factory-count-input"
                       type="number"
+                      inputMode="numeric"
                       min={3}
                       max={20}
                       value={count}
@@ -546,18 +547,18 @@ export function FactoryEditor() {
                         : ' · 문항 수와 같아요'}
                     </span>
                   </div>
-                  <div className="field" style={{ gridColumn: '1 / -1' }}>
-                    <label htmlFor="factory-instructions">교사 추가 지시 (선택)</label>
-                    <textarea
-                      id="factory-instructions"
-                      className="textarea"
-                      rows={2}
-                      value={instructions}
-                      onChange={(event) => setInstructions(event.target.value)}
-                      placeholder="예: 실생활 예시를 넣고, 오답에 분모가 크면 크다는 오개념을 반영해 주세요."
-                      maxLength={300}
-                    />
-                  </div>
+                </div>
+                <div className="field" style={{ marginTop: 14 }}>
+                  <label htmlFor="factory-instructions">교사 추가 지시 (선택)</label>
+                  <textarea
+                    id="factory-instructions"
+                    className="textarea"
+                    rows={2}
+                    value={instructions}
+                    onChange={(event) => setInstructions(event.target.value)}
+                    placeholder="예: 실생활 예시를 넣고, 오답에 분모가 크면 크다는 오개념을 반영해 주세요."
+                    maxLength={300}
+                  />
                 </div>
                 <div className="row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
                   <StickerButton

@@ -3650,3 +3650,32 @@ svg {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+/* 문제 제작소: 문항 수·유형·난이도를 한 줄에 */
+.factory-count-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px 24px;
+  align-items: start;
+}
+
+.factory-count-input {
+  width: 96px;
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.image-preview-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 0.64rem;
+  font-weight: 700;
+  pointer-events: none;
+}

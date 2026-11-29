@@ -10,8 +10,8 @@ import { useAuth } from '../../app/providers';
 import { db } from '../../lib/firebase';
 import { api } from '../../lib/functions';
 import { toAppError } from '../../lib/errors';
-import { compressImage } from '../../lib/image';
-import { inspectPdf, renderPdfPages } from '../../lib/pdf';
+import { compressImage, type CompressedImage } from '../../lib/image';
+import { renderPdfPages } from '../../lib/pdf';
 import { dateLabel, toDate } from '../../lib/profile';
 import { SUBJECTS, type Grade, type Subject } from '../../../shared/contracts/teaching';
 import type { QuestionBank } from '../../../shared/contracts/factory';
@@ -21,8 +21,37 @@ type BankWithId = QuestionBank & { id: string };
 const EXAMPLE_TEXT =
   '분수는 전체를 똑같이 나눈 것 중 몇 조각을 나타내는 수입니다. 같은 크기의 피자를 8조각으로 나누면 한 조각은 작아지고, 4조각으로 나누면 한 조각은 커집니다. 그래서 분모가 클수록 한 조각은 작아집니다. 1/8은 8조각 중 1조각이고, 1/4은 4조각 중 1조각이므로 1/4이 1/8보다 큽니다.';
 
-const MAX_IMAGES = 5;
+const MAX_SOURCES = 5;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
+interface ImageSource {
+  id: string;
+  kind: 'image';
+  file: File;
+  preview: string;
+}
+
+interface PdfSource {
+  id: string;
+  kind: 'pdf';
+  file: File;
+  pageCount: number;
+  pages: CompressedImage[];
+}
+
+type SourceItem = ImageSource | PdfSource;
+
+type ReadUnit =
+  | { kind: 'image'; file: File }
+  | { kind: 'pdf'; page: CompressedImage; pageNumber: number };
+
+function makeSourceId(): string {
+  return `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function sourceUnitCount(source: SourceItem): number {
+  return source.kind === 'image' ? 1 : source.pages.length;
+}
 
 function isPdfFile(file: File): boolean {
   return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
@@ -45,16 +74,15 @@ export function FactoryHome() {
   const [subject, setSubject] = useState<Subject>('수학');
   const [standards, setStandards] = useState('');
   const [sourceType, setSourceType] = useState<'text' | 'image' | 'pdf'>('text');
-  const [imageFiles, setImageFiles] = useState<File[]>([]);
-  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
-  const [pdfFile, setPdfFile] = useState<File | null>(null);
-  const [pdfPreview, setPdfPreview] = useState('');
+  const [sources, setSources] = useState<SourceItem[]>([]);
+  const [sourceLabel, setSourceLabel] = useState('');
   const [imageBusy, setImageBusy] = useState(false);
   const [imageProgress, setImageProgress] = useState('');
-  const [pdfPages, setPdfPages] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState('');
-  const previewUrlsRef = useRef<string[]>([]);
+  const objectUrlsRef = useRef<Set<string>>(new Set());
+  const sourcesRef = useRef<SourceItem[]>([]);
+  const busyRef = useRef(false);
 
   useEffect(() => {
     if (!profile?.classroomId) {
@@ -111,105 +139,107 @@ export function FactoryHome() {
     }
   }
 
-  const clearPreviewUrls = useCallback(() => {
-    for (const url of previewUrlsRef.current) URL.revokeObjectURL(url);
-    previewUrlsRef.current = [];
-    setImagePreviews([]);
-  }, []);
+  function revokeAllObjectUrls() {
+    for (const url of objectUrlsRef.current) URL.revokeObjectURL(url);
+    objectUrlsRef.current.clear();
+  }
 
-  const clearFileSelection = useCallback(() => {
-    clearPreviewUrls();
-    setImageFiles([]);
-    setPdfFile(null);
-    setPdfPreview('');
-    setPdfPages(null);
-  }, [clearPreviewUrls]);
+  function revokeObjectUrl(url: string) {
+    if (!objectUrlsRef.current.has(url)) return;
+    URL.revokeObjectURL(url);
+    objectUrlsRef.current.delete(url);
+  }
 
-  const acceptFiles = useCallback(
-    async (files: File[]) => {
-      setError('');
-      setNotice('');
-      setImageProgress('');
+  function applySources(next: SourceItem[]) {
+    sourcesRef.current = next;
+    setSources(next);
+  }
 
-      const supported = files.filter((file) => isPdfFile(file) || isImageFile(file));
-      if (supported.length === 0) {
-        setError('JPG·PNG·WEBP 이미지나 PDF만 올릴 수 있어요.');
-        return;
-      }
-      if (supported.length !== files.length) {
-        setError('지원하지 않는 파일이 섞여 있어요. JPG·PNG·WEBP 이미지나 PDF만 넣어 주세요.');
-        return;
-      }
+  const acceptFiles = useCallback(async (files: File[]) => {
+    if (busyRef.current) return;
+    setError('');
+    setNotice('');
+    setImageProgress('');
 
-      const pdfs = supported.filter(isPdfFile);
-      if (pdfs.length > 0) {
-        if (supported.length > 1) {
-          setError('PDF는 한 파일만 넣을 수 있어요. 이미지 여러 장과 섞어서도 넣을 수 없어요.');
-          return;
+    const supported = files.filter((file) => isPdfFile(file) || isImageFile(file));
+    if (supported.length === 0) {
+      setError('JPG·PNG·WEBP 이미지나 PDF만 올릴 수 있어요.');
+      return;
+    }
+    if (supported.length !== files.length) {
+      setError('지원하지 않는 파일이 섞여 있어요. JPG·PNG·WEBP 이미지나 PDF만 넣어 주세요.');
+      return;
+    }
+    const tooLarge = supported.find((file) => file.size > MAX_FILE_BYTES);
+    if (tooLarge) {
+      setError(`"${tooLarge.name}" 파일이 20MB를 넘어요.`);
+      return;
+    }
+
+    const currentUnits = sourcesRef.current.reduce((total, source) => total + sourceUnitCount(source), 0);
+    if (currentUnits >= MAX_SOURCES) {
+      setError(`사진과 PDF를 합쳐 최대 ${MAX_SOURCES}쪽/장까지 넣을 수 있어요. 먼저 하나를 빼 주세요.`);
+      return;
+    }
+
+    setImageBusy(true);
+    busyRef.current = true;
+    const createdUrls: string[] = [];
+    try {
+      const newSources: SourceItem[] = [];
+      for (const file of supported) {
+        if (isPdfFile(file)) {
+          setImageProgress(`${file.name} 준비 중`);
+          const rendered = await renderPdfPages(file, (done, total) => {
+            setImageProgress(`PDF ${done}/${total}쪽 준비 중`);
+          });
+          newSources.push({
+            id: makeSourceId(),
+            kind: 'pdf',
+            file,
+            pageCount: rendered.pageCount,
+            pages: rendered.pages,
+          });
+        } else {
+          const preview = URL.createObjectURL(file);
+          objectUrlsRef.current.add(preview);
+          createdUrls.push(preview);
+          newSources.push({ id: makeSourceId(), kind: 'image', file, preview });
         }
-        const file = pdfs[0];
-        if (file.size > MAX_FILE_BYTES) {
-          setError('파일은 20MB 이하만 올릴 수 있어요.');
-          return;
-        }
-        setImageBusy(true);
-        setImageProgress('PDF를 여는 중');
-        try {
-          const info = await inspectPdf(file);
-          clearPreviewUrls();
-          setImageFiles([]);
-          setPdfFile(file);
-          setPdfPreview(info.previewDataUrl);
-          setPdfPages(info.pageCount);
-          setSourceType('pdf');
-          const baseName = file.name.replace(/\.[^.]+$/, '').trim();
-          const suggested = /^(image|screenshot|스크린샷|화면 ?캡처|untitled)$/i.test(baseName)
-            ? '교과서 캡처'
-            : baseName.slice(0, 60);
-          if (suggested) setTitle((previous) => (previous.trim() ? previous : suggested));
-        } catch {
-          setError('PDF를 읽지 못했어요. 화면을 캡처해 붙여넣거나 파일을 다시 확인해 주세요.');
-        } finally {
-          setImageBusy(false);
-          setImageProgress('');
-        }
+      }
+
+      const addedUnits = newSources.reduce((total, source) => total + sourceUnitCount(source), 0);
+      if (currentUnits + addedUnits > MAX_SOURCES) {
+        for (const url of createdUrls) revokeObjectUrl(url);
+        setError(
+          `사진과 PDF를 합쳐 최대 ${MAX_SOURCES}쪽/장까지 읽을 수 있어요. (지금 ${currentUnits}개, 추가 ${addedUnits}개)`,
+        );
         return;
       }
 
-      if (supported.length > MAX_IMAGES) {
-        setError(`이미지는 한 번에 최대 ${MAX_IMAGES}장까지 넣을 수 있어요.`);
-        return;
-      }
-      const tooLarge = supported.find((file) => file.size > MAX_FILE_BYTES);
-      if (tooLarge) {
-        setError(`"${tooLarge.name}" 파일이 20MB를 넘어요.`);
-        return;
-      }
-
-      clearPreviewUrls();
-      const previews = supported.map((file) => URL.createObjectURL(file));
-      previewUrlsRef.current = previews;
-      setImagePreviews(previews);
-      setImageFiles(supported);
-      setPdfFile(null);
-      setPdfPreview('');
-      setPdfPages(null);
-      setSourceType('image');
+      const next = [...sourcesRef.current, ...newSources];
+      applySources(next);
 
       const first = supported[0];
       const baseName = first.name.replace(/\.[^.]+$/, '').trim();
       const generic = /^(image|screenshot|스크린샷|화면 ?캡처|untitled)$/i.test(baseName);
       const suggested = generic
         ? supported.length > 1
-          ? `교과서 사진 ${supported.length}장`
+          ? `교과서 자료 ${supported.length}개`
           : '교과서 캡처'
         : supported.length > 1
-          ? `${baseName} 외 ${supported.length - 1}장`.slice(0, 60)
+          ? `${baseName} 외 ${supported.length - 1}개`.slice(0, 60)
           : baseName.slice(0, 60);
       if (suggested) setTitle((previous) => (previous.trim() ? previous : suggested));
-    },
-    [clearPreviewUrls],
-  );
+    } catch {
+      for (const url of createdUrls) revokeObjectUrl(url);
+      setError('PDF를 읽지 못했어요. 화면을 캡처해 붙여넣거나 파일을 다시 확인해 주세요.');
+    } finally {
+      busyRef.current = false;
+      setImageBusy(false);
+      setImageProgress('');
+    }
+  }, []);
 
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
@@ -226,7 +256,8 @@ export function FactoryHome() {
 
   useEffect(
     () => () => {
-      for (const url of previewUrlsRef.current) URL.revokeObjectURL(url);
+      for (const url of objectUrlsRef.current) URL.revokeObjectURL(url);
+      objectUrlsRef.current.clear();
     },
     [],
   );
@@ -246,72 +277,58 @@ export function FactoryHome() {
     void acceptFiles(files);
   }
 
-  function removeImage(index: number) {
-    const url = imagePreviews[index];
-    if (url) URL.revokeObjectURL(url);
-    const nextFiles = imageFiles.filter((_, itemIndex) => itemIndex !== index);
-    const nextPreviews = imagePreviews.filter((_, itemIndex) => itemIndex !== index);
-    previewUrlsRef.current = nextPreviews;
-    setImageFiles(nextFiles);
-    setImagePreviews(nextPreviews);
-    if (nextFiles.length === 0) setSourceType('text');
+  function removeSource(id: string) {
+    const target = sourcesRef.current.find((source) => source.id === id);
+    if (target?.kind === 'image') revokeObjectUrl(target.preview);
+    const next = sourcesRef.current.filter((source) => source.id !== id);
+    applySources(next);
   }
 
-  async function readPdf(file: File) {
-    const rendered = await renderPdfPages(file, (done, total) => {
-      setImageProgress(`PDF ${done}/${total}쪽 준비 중`);
-    });
-    let combined = '';
-    let truncated = false;
-    let failedPages = 0;
-    let processedPages = 0;
-    let lastError: unknown = null;
-    for (let index = 0; index < rendered.pages.length; index += 1) {
-      processedPages = index + 1;
-      setImageProgress(`PDF ${index + 1}/${rendered.pages.length}쪽 읽는 중`);
-      try {
-        const result = await api.factoryExtract({ imageDataUrl: rendered.pages[index].dataUrl });
-        combined += `${combined ? '\n\n' : ''}[${index + 1}쪽]\n${result.text}`;
-      } catch (error) {
-        failedPages += 1;
-        lastError = error;
-      }
-      if (combined.length >= 20000) {
-        truncated = true;
-        break;
-      }
-    }
-    if (!combined.trim()) throw lastError ?? new Error('PDF_RENDER');
-    setSourceText(combined.slice(0, 20000));
-    setSourceType('pdf');
-    const skipped = rendered.pageCount > rendered.pages.length;
-    setNotice(
-      [
-        `PDF ${processedPages - failedPages}쪽에서 ${Math.min(combined.length, 20000).toLocaleString()}자를 읽었어요.`,
-        skipped ? `앞 ${rendered.pages.length}쪽만 읽었으니 나머지는 직접 붙여넣어 주세요.` : '',
-        truncated && processedPages < rendered.pages.length ? `앞 ${processedPages}쪽만 읽었어요.` : '',
-        failedPages > 0 ? `${failedPages}쪽은 읽지 못했어요.` : '',
-        truncated ? '20,000자까지만 넣었어요.' : '',
-        '아래 지문을 확인·수정한 뒤 문제를 만들어 주세요.',
-      ]
-        .filter(Boolean)
-        .join(' '),
+  function clearSources() {
+    revokeAllObjectUrls();
+    applySources([]);
+  }
+
+  async function readSources() {
+    const units = sourcesRef.current.flatMap<ReadUnit>((source) =>
+      source.kind === 'image'
+        ? [{ kind: 'image' as const, file: source.file }]
+        : source.pages.map((page, index) => ({
+            kind: 'pdf' as const,
+            page,
+            pageNumber: index + 1,
+          })),
     );
-  }
+    if (units.length === 0) return;
 
-  async function readImages(files: File[]) {
     let combined = '';
     let truncated = false;
     let failed = 0;
     let processed = 0;
+    let imageCount = 0;
+    let imageRead = 0;
+    let pdfRead = 0;
     let lastError: unknown = null;
-    for (let index = 0; index < files.length; index += 1) {
+
+    for (let index = 0; index < units.length; index += 1) {
       processed = index + 1;
-      setImageProgress(`${index + 1}/${files.length}장 읽는 중`);
+      const unit = units[index];
+      setImageProgress(`${index + 1}/${units.length} 읽는 중`);
       try {
-        const compressed = await compressImage(files[index]);
-        const result = await api.factoryExtract({ imageDataUrl: compressed.dataUrl });
-        combined += `${combined ? '\n\n' : ''}[${index + 1}장]\n${result.text}`;
+        let dataUrl: string;
+        let marker: string;
+        if (unit.kind === 'image') {
+          imageCount += 1;
+          dataUrl = (await compressImage(unit.file)).dataUrl;
+          marker = `[사진 ${imageCount}]`;
+        } else {
+          dataUrl = unit.page.dataUrl;
+          marker = `[PDF ${unit.pageNumber}쪽]`;
+        }
+        const result = await api.factoryExtract({ imageDataUrl: dataUrl });
+        combined += `${combined ? '\n\n' : ''}${marker}\n${result.text}`;
+        if (unit.kind === 'image') imageRead += 1;
+        else pdfRead += 1;
       } catch (error) {
         failed += 1;
         lastError = error;
@@ -321,14 +338,23 @@ export function FactoryHome() {
         break;
       }
     }
+
     if (!combined.trim()) throw lastError ?? new Error('IMAGE_DECODE');
+    const summary = [
+      imageRead ? `사진 ${imageRead}장` : '',
+      pdfRead ? `PDF ${pdfRead}쪽` : '',
+    ]
+      .filter(Boolean)
+      .join('·');
+
     setSourceText(combined.slice(0, 20000));
-    setSourceType('image');
+    setSourceType(units.some((unit) => unit.kind === 'pdf') ? 'pdf' : 'image');
+    setSourceLabel(summary ? `${summary}에서 읽은 지문` : '');
     setNotice(
       [
-        `이미지 ${processed - failed}장에서 ${Math.min(combined.length, 20000).toLocaleString()}자를 읽었어요.`,
-        failed > 0 ? `${failed}장은 읽지 못했어요.` : '',
-        truncated && processed < files.length ? `앞 ${processed}장만 읽었어요.` : '',
+        `${summary || '자료'}에서 ${Math.min(combined.length, 20000).toLocaleString()}자를 읽었어요.`,
+        failed > 0 ? `${failed}개는 읽지 못했어요.` : '',
+        truncated && processed < units.length ? `앞 ${processed}개만 읽었어요.` : '',
         truncated ? '20,000자까지만 넣었어요.' : '',
         '아래 지문을 확인·수정한 뒤 문제를 만들어 주세요.',
       ]
@@ -338,17 +364,14 @@ export function FactoryHome() {
   }
 
   async function handleExtract() {
-    if (!pdfFile && imageFiles.length === 0) return;
+    if (sourcesRef.current.length === 0 || busyRef.current) return;
+    busyRef.current = true;
     setImageBusy(true);
     setError('');
     setNotice('');
     setImageProgress('');
     try {
-      if (pdfFile) {
-        await readPdf(pdfFile);
-      } else {
-        await readImages(imageFiles);
-      }
+      await readSources();
     } catch (caught) {
       if (caught instanceof Error && caught.message === 'IMAGE_TYPE') {
         setError('이미지 파일만 올릴 수 있어요.');
@@ -364,10 +387,23 @@ export function FactoryHome() {
         setError(toAppError(caught).message);
       }
     } finally {
+      busyRef.current = false;
       setImageBusy(false);
       setImageProgress('');
     }
   }
+
+  const imageSourceCount = sources.filter((source) => source.kind === 'image').length;
+  const pdfPageTotal = sources.reduce(
+    (total, source) => total + (source.kind === 'pdf' ? source.pages.length : 0),
+    0,
+  );
+  const sourceSummary = [
+    imageSourceCount ? `사진 ${imageSourceCount}장` : '',
+    pdfPageTotal ? `PDF ${pdfPageTotal}쪽` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div className="page">
@@ -478,7 +514,7 @@ export function FactoryHome() {
                       />
                     </div>
                     <div className="field" style={{ gridColumn: '1 / -1' }}>
-                      <label htmlFor="bank-image">교과서 사진 여러 장·PDF (선택)</label>
+                      <label htmlFor="bank-image">교과서 사진·PDF (선택)</label>
                       <div className={`image-dropzone${dragging ? ' is-dragging' : ''}`}>
                         <div className="image-input-row">
                           <input
@@ -495,68 +531,69 @@ export function FactoryHome() {
                             type="button"
                             className="btn btn--sm"
                             onClick={handleExtract}
-                            disabled={(!pdfFile && imageFiles.length === 0) || imageBusy || creating}
+                            disabled={sources.length === 0 || imageBusy || creating}
                           >
-                            {imageBusy
-                              ? imageProgress || '지문 읽는 중'
-                              : pdfFile
-                                ? 'PDF 지문 읽기'
-                                : imageFiles.length > 1
-                                  ? `이미지 ${imageFiles.length}장 읽기`
-                                  : '지문 읽기'}
+                            {imageBusy ? imageProgress || '지문 읽는 중' : '지문 읽기'}
                           </button>
                         </div>
                         <p className="image-dropzone__hint">
-                          이 카드에 파일을 끌어다 놓거나, 화면을 캡처한 뒤 <kbd>Ctrl</kbd>+<kbd>V</kbd>(맥은 <kbd>⌘</kbd>+<kbd>V</kbd>)로 붙여넣어도 돼요. 이미지는 여러 장을 한 번에 넣을 수 있어요.
+                          이 카드에 파일을 끌어다 놓거나, 화면을 캡처한 뒤 <kbd>Ctrl</kbd>+<kbd>V</kbd>(맥은 <kbd>⌘</kbd>+<kbd>V</kbd>)로 붙여넣어도 돼요. 사진과 PDF를 섞어서 넣을 수 있어요.
                         </p>
                         {imageBusy && imageProgress && (
                           <span className="sr-only" role="status">
                             {imageProgress}
                           </span>
                         )}
-                        {imageFiles.length > 0 && (
+                        {sources.length > 0 && (
                           <>
                             <div className="image-preview-grid">
-                              {imageFiles.map((file, index) => (
-                                <figure className="image-preview-item" key={`${file.name}-${index}`}>
+                              {sources.map((source, index) => (
+                                <figure className="image-preview-item" key={source.id}>
                                   <img
-                                    src={imagePreviews[index]}
-                                    alt={`${index + 1}번째 교과서 사진 미리보기`}
+                                    src={source.kind === 'image' ? source.preview : source.pages[0]?.dataUrl ?? ''}
+                                    alt={`${index + 1}번째 ${source.kind === 'pdf' ? 'PDF 첫 쪽' : '교과서 사진'} 미리보기`}
                                   />
-                                  <figcaption title={file.name}>
-                                    {index + 1}. {file.name}
+                                  {source.kind === 'pdf' && (
+                                    <span className="image-preview-badge">
+                                      PDF {source.pages.length}쪽
+                                      {source.pageCount > source.pages.length ? ` / ${source.pageCount}쪽` : ''}
+                                    </span>
+                                  )}
+                                  <figcaption title={source.file.name}>
+                                    {source.kind === 'pdf' ? `PDF · ${source.file.name}` : source.file.name}
                                   </figcaption>
                                   <button
                                     type="button"
                                     className="image-preview-remove"
-                                    aria-label={`${file.name} 빼기`}
-                                    title="이 사진 빼기"
+                                    aria-label={`${source.file.name} 빼기`}
+                                    title="이 자료 빼기"
                                     disabled={imageBusy || creating}
-                                    onClick={() => removeImage(index)}
+                                    onClick={() => removeSource(source.id)}
                                   >
                                     ×
                                   </button>
                                 </figure>
                               ))}
                             </div>
-                            <p className="tiny muted" style={{ marginTop: 8 }}>
-                              {imageFiles.length}/{MAX_IMAGES}장 · 위에서부터 순서대로 읽어요.
-                            </p>
-                          </>
-                        )}
-                        {pdfFile && pdfPreview && (
-                          <div className="image-preview-wrap">
-                            <img className="image-preview" src={pdfPreview} alt="PDF 첫 쪽 미리보기" />
-                            <div className="tiny muted">
-                              {pdfFile.name}
-                              {pdfPages ? ` · PDF ${pdfPages}쪽` : ''}
+                            <div className="row row--between" style={{ marginTop: 8, gap: 8 }}>
+                              <p className="tiny muted" style={{ margin: 0 }}>
+                                {sourceSummary} · 합쳐서 최대 {MAX_SOURCES}쪽/장
+                              </p>
+                              <button
+                                type="button"
+                                className="link-button"
+                                onClick={clearSources}
+                                disabled={imageBusy || creating}
+                              >
+                                전체 지우기
+                              </button>
                             </div>
-                          </div>
+                          </>
                         )}
                       </div>
                       <span className="field__hint" id="bank-image-help">
-                        JPG·PNG·WEBP 이미지는 최대 {MAX_IMAGES}장, PDF는 1개(앞 5쪽)까지. 파일당 20MB 이하.
-                        이미지와 PDF를 섞을 수는 없어요. 긴 변 1,600px로 압축해 읽고 원본은 저장하지 않아요.
+                        JPG·PNG·WEBP 사진과 PDF를 섞어도 됩니다. 사진과 PDF를 합쳐 최대 {MAX_SOURCES}쪽/장, 파일당 20MB 이하.
+                        PDF는 파일마다 앞 5쪽까지. 긴 변 1,600px로 압축해 읽고 원본은 저장하지 않아요.
                       </span>
                     </div>
                     <div className="field" style={{ gridColumn: '1 / -1' }}>
@@ -565,12 +602,14 @@ export function FactoryHome() {
                         <button
                           type="button"
                           className="link-button"
+                          disabled={imageBusy || creating}
                           onClick={() => {
                             setTitle('분수의 크기 비교 지문');
                             setSourceText(EXAMPLE_TEXT);
                             setStandards('[4수01-10]');
                             setSourceType('text');
-                            clearFileSelection();
+                            setSourceLabel('');
+                            clearSources();
                             setNotice('');
                           }}
                         >
@@ -583,11 +622,14 @@ export function FactoryHome() {
                         rows={9}
                         value={sourceText}
                         onChange={(event) => setSourceText(event.target.value)}
-                        placeholder="교과서 지문을 붙여넣거나 위에서 이미지를 읽어 오세요."
+                        placeholder="교과서 지문을 붙여넣거나 위에서 사진·PDF를 읽어 오세요."
                         maxLength={20000}
                       />
                       <span className="field__hint">
-                        {sourceText.length}/20,000자{sourceType === 'image' ? ' · 이미지에서 읽은 지문' : sourceType === 'pdf' ? ' · PDF에서 읽은 지문' : ''}
+                        {sourceText.length}/20,000자
+                        {sourceType === 'text'
+                          ? ''
+                          : ` · ${sourceLabel || (sourceType === 'image' ? '이미지에서 읽은 지문' : 'PDF에서 읽은 지문')}`}
                       </span>
                     </div>
                   </div>
@@ -597,6 +639,7 @@ export function FactoryHome() {
                     size="lg"
                     pulse
                     loading={creating}
+                    disabled={imageBusy}
                     onClick={handleCreate}
                   >
                     문제 만들기
