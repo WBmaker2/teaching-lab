@@ -9,6 +9,8 @@ import { Badge, EmptyState, PaperCard } from '../../components/ui/PaperCard';
 import { ClassInsights } from '../../components/teacher/ClassInsights';
 import { useAuth } from '../../app/providers';
 import { db } from '../../lib/firebase';
+import { api } from '../../lib/functions';
+import { toAppError } from '../../lib/errors';
 import { dateLabel, scoreBand, sessionStatusLabel } from '../../lib/profile';
 import type { TeachingScenario, TeachingSession } from '../../../shared/contracts/teaching';
 
@@ -31,6 +33,9 @@ export function TeacherDashboard() {
   const [copied, setCopied] = useState(false);
   const [live, setLive] = useState(false);
   const [filter, setFilter] = useState<'all' | 'active' | 'done'>('all');
+  const [paused, setPaused] = useState(false);
+  const [pauseSaving, setPauseSaving] = useState(false);
+  const [pauseError, setPauseError] = useState('');
 
   useEffect(() => {
     if (!profile?.classroomId) {
@@ -81,7 +86,7 @@ export function TeacherDashboard() {
         setSessions(
           snap.docs
             .map((item) => ({ ...(item.data() as TeachingSession), id: item.id }))
-            .filter((session) => !session.preview),
+            .filter((session) => !session.preview && !session.projector),
         );
         setLive(true);
       },
@@ -91,6 +96,28 @@ export function TeacherDashboard() {
     );
     return unsubscribe;
   }, [profile?.classroomId, reloadKey]);
+
+  useEffect(() => {
+    if (!profile?.classroomId) return undefined;
+    return onSnapshot(
+      doc(db, 'classroomLive', profile.classroomId),
+      (snap) => setPaused(snap.data()?.paused === true),
+      () => setPaused(false),
+    );
+  }, [profile?.classroomId]);
+
+  async function handlePauseToggle() {
+    setPauseSaving(true);
+    setPauseError('');
+    try {
+      const result = await api.setClassPause({ paused: !paused });
+      setPaused(result.paused);
+    } catch (caught) {
+      setPauseError(toAppError(caught).message);
+    } finally {
+      setPauseSaving(false);
+    }
+  }
 
   const completed = sessions.filter((session) => session.status === 'report').length;
   const active = sessions.filter((session) => session.status !== 'report').length;
@@ -146,6 +173,15 @@ export function TeacherDashboard() {
                 <Icon name="settings" width={16} height={16} />
                 설정
               </Link>
+              <button
+                type="button"
+                className={`btn btn--sm${paused ? ' btn--coral' : ''}`}
+                onClick={handlePauseToggle}
+                disabled={pauseSaving}
+              >
+                <Icon name={paused ? 'check' : 'clock'} width={16} height={16} />
+                {pauseSaving ? '처리 중' : paused ? '전체 재개' : '전체 일시정지'}
+              </button>
               <button type="button" className="btn btn--sm" onClick={() => setReloadKey((key) => key + 1)}>
                 <Icon name="refresh" width={16} height={16} />
                 새로고침
@@ -156,6 +192,11 @@ export function TeacherDashboard() {
           {error && (
             <div style={{ marginBottom: 18 }}>
               <Alert>{error}</Alert>
+            </div>
+          )}
+          {pauseError && (
+            <div style={{ marginBottom: 18 }}>
+              <Alert>{pauseError}</Alert>
             </div>
           )}
 

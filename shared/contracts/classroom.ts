@@ -1,4 +1,4 @@
-import type { TeachingScenario } from './teaching';
+import type { StudentAnswerInput, TeachingScenario } from './teaching';
 
 export interface JoinClassRequest {
   code: string;
@@ -19,6 +19,18 @@ export interface JoinClassResponse {
   classroom: ClassroomSummary;
   studentLabel: string;
   alreadyJoined: boolean;
+  /** 다른 기기에서 기록을 이어갈 때 쓰는 8자리 코드. */
+  rejoinCode?: string;
+}
+
+export interface RejoinCodeRequest {
+  code: string;
+}
+
+export interface RejoinCodeResponse {
+  token: string;
+  classroom: ClassroomSummary;
+  studentLabel: string;
 }
 
 export interface TeacherSignInRequest {
@@ -43,6 +55,8 @@ export interface TeachingStartRequest {
   scenarioId: string;
   /** 1=처음 들어요, 2=조금 알아요, 3=설명할 수 있어요. 없으면 기존 15점 baseline. */
   selfRating?: 1 | 2 | 3;
+  /** 수업 전 독립 확인 문항 답안. studentQuestions가 있을 때만 사용한다. */
+  preAnswers?: StudentAnswerInput[];
 }
 
 export interface TeachingStartResponse {
@@ -59,6 +73,20 @@ export interface TeachingStartResponse {
   turnLimit: { min: number; max: number };
   baseline?: number;
   memory?: string;
+}
+
+export interface ProjectorStartRequest {
+  scenarioId: string;
+}
+
+export type ProjectorStartResponse = TeachingStartResponse;
+
+export interface ProjectorEndRequest {
+  sessionId: string;
+}
+
+export interface ProjectorEndResponse {
+  deleted: boolean;
 }
 
 export interface TeachingReplyRequest {

@@ -17,6 +17,15 @@ export const joinClassSchema = z.object({
 export const teachingStartSchema = z.object({
   scenarioId: z.string().trim().min(1).max(128),
   selfRating: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+  preAnswers: z
+    .array(
+      z.object({
+        questionId: z.string().trim().min(1).max(40),
+        answer: z.string().trim().max(500),
+      }),
+    )
+    .max(5)
+    .optional(),
 });
 
 export const teachingReplySchema = z.object({

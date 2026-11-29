@@ -17,8 +17,9 @@ import {
   type TeachingScenario,
   type TeachingSession,
 } from '../../../shared/contracts/teaching';
-import { baselineFromSelfRating } from '../../../shared/scoring';
+import { baselineFromSelfRating, gradeQuizAnswer } from '../../../shared/scoring';
 import type { TeachingStartRequest, TeachingStartResponse } from '../../../shared/contracts/classroom';
+import type { StudentChallengeAnswer } from '../../../shared/contracts/teaching';
 
 function scenarioIsOpen(scenario: TeachingScenario, now = Date.now()): boolean {
   const from = scenario.availableFrom ? Date.parse(scenario.availableFrom) : NaN;
@@ -30,6 +31,15 @@ function scenarioIsOpen(scenario: TeachingScenario, now = Date.now()): boolean {
 
 async function memoryForStudent(uid: string, scenario: TeachingScenario): Promise<string | null> {
   try {
+    const notebookSnap = await db.doc(`studentNotebooks/${uid}`).get();
+    const notebook = notebookSnap.data();
+    const entries = Array.isArray(notebook?.entries) ? notebook.entries : [];
+    const latest = entries.at(-1) as { title?: string; understood?: string; haniNote?: string } | undefined;
+    if (latest && (latest.understood || latest.haniNote)) {
+      const memory = latest.understood || latest.haniNote || '';
+      return `지난번 ‘${latest.title ?? '지난 수업'}’에서 네가 가르쳐 준 걸 기억해. ${memory}`.slice(0, 240);
+    }
+
     const snap = await db
       .collection('teachingSessions')
       .where('studentUid', '==', uid)
@@ -81,6 +91,28 @@ export const teachingStart = onCall(
       const intro = memory ? `${memory}\n\n${baseIntro}`.slice(0, 600) : baseIntro;
       const before = input.selfRating ? baselineFromSelfRating(input.selfRating) : INITIAL_UNDERSTANDING;
       const baselineSource = input.selfRating ? 'self' : 'default';
+
+      let studentPreAnswers: StudentChallengeAnswer[] | undefined;
+      if (scenario.studentQuestions?.length && input.preAnswers?.length) {
+        const questionById = new Map(scenario.studentQuestions.map((question) => [question.id, question]));
+        const answerById = new Map(input.preAnswers.map((item) => [item.questionId, item.answer]));
+        if (answerById.size !== input.preAnswers.length) {
+          throw appError('INVALID_INPUT', '같은 확인 문항에 답이 두 번 들어 있어요.', requestId);
+        }
+        const unknown = [...answerById.keys()].filter((id) => !questionById.has(id));
+        if (unknown.length > 0) {
+          throw appError('INVALID_INPUT', '수업 전 확인 문항을 다시 확인해 주세요.', requestId);
+        }
+        studentPreAnswers = scenario.studentQuestions.map((question) => {
+          const answer = (answerById.get(question.id) ?? '').trim();
+          return {
+            questionId: question.id,
+            answer,
+            correct: answer ? gradeQuizAnswer(question, answer) : false,
+          };
+        });
+      }
+
       const sessionRef = db.collection('teachingSessions').doc();
       const session: Omit<TeachingSession, 'id'> = {
         scenarioId: scenario.id,
@@ -102,6 +134,7 @@ export const teachingStart = onCall(
         scenarioVersion: scenario.version ?? 1,
         aiMode: isMockMode() ? 'mock' : 'live',
         ...(memory ? { haniMemory: memory } : {}),
+        ...(studentPreAnswers ? { studentPreAnswers } : {}),
         ...(profile.preview ? { preview: true } : {}),
       };
 

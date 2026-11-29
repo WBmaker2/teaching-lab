@@ -5,7 +5,7 @@
 - 운영 주소: **https://teaching-lab-wbmaker2.web.app**
 - 개발 주소: **https://teaching-lab-wbmaker2-dev.web.app**
 - Firebase 프로젝트: `teaching-lab-wbmaker2` (prod), `teaching-lab-wbmaker2-dev` (dev)
-- 현재 단계: **Phase 1~4 구현 완료 (v0.14.0)**
+- 현재 단계: **Phase 1~4 구현 완료 (v0.15.0)**
 - 보안: Firebase App Check(reCAPTCHA Enterprise) 운영 Functions 강제
 - AI: `deepseek-v4.1-flash` (OpenCode Go/Console OpenAI 호환 API). 키는 Firebase Secret Manager에만 둡니다.
 - 로컬 에뮬레이터는 목 AI·App Check 예외, dev·prod는 실제 AI·App Check Functions 강제입니다.
@@ -13,6 +13,7 @@
 - 파일럿 체크리스트: [`docs/PILOT.md`](./docs/PILOT.md)
 - 파일럿 실행 상태: [`docs/PILOT-STATUS.md`](./docs/PILOT-STATUS.md)
 - 개선 실행 계획: [`docs/PLAN-IMPROVEMENTS.md`](./docs/PLAN-IMPROVEMENTS.md)
+- 연속성·오케스트레이션·증거 팩 계획: [`docs/PLAN-CONTINUITY-ORCHESTRATION-EVIDENCE.md`](./docs/PLAN-CONTINUITY-ORCHESTRATION-EVIDENCE.md)
 - 운영·알림·App Check 절차: [`docs/OPERATIONS.md`](./docs/OPERATIONS.md)
 - dev/prod 분리 가이드: [`docs/ENVIRONMENTS.md`](./docs/ENVIRONMENTS.md)
 - 10명 부하 테스트 결과: [`docs/LOAD-TEST.md`](./docs/LOAD-TEST.md)
@@ -36,6 +37,11 @@
 | 근거 정답률·개념 적용 정답률 분리 | 동작 |
 | 전이 문항·다음 날 복습(지연 평가) | 동작 |
 | 하니의 기억(이전 수업 연결) | 동작 |
+| 하니의 노트북·누적 개념 지도 | 동작 |
+| 이어하기 코드로 다른 기기에서 기록 복구 | 동작 |
+| 교사 발표용 프로젝터 모드(종료 시 세션 자동 삭제) | 동작 |
+| 교사 힌트·학급 전체 일시정지 | 동작 |
+| 독립 사전·사후 확인 + 학급 증거 팩 | 동작 |
 | 교사 Google 로그인 + 실시간 학급 라이브 보드 | 동작 |
 | 교사 세션 리포트 (대화 전문·루브릭·쪽지시험·메모·CSV) | 동작 |
 | 시나리오 빌더 4단계 + 공개 | 동작 |
@@ -60,7 +66,7 @@
 | 학생이 직접 푸는 도전 문제 채점·교사 리포트 | 동작 |
 | AI 사용량 기록·월 예산 소프트 캡 | 동작 |
 | 대화 30일 자동 삭제·교사 즉시 삭제 | 동작 |
-| Firestore 보안 규칙 단위 테스트 | 11개 통과 |
+| Firestore 보안 규칙 단위 테스트 | 14개 통과 |
 | App Check(reCAPTCHA Enterprise) 운영 Functions 강제 | 동작 (Firestore 확장은 [`docs/OPERATIONS.md`](./docs/OPERATIONS.md)) |
 | CSP·개인정보 안내·가입 동의·내 기록 삭제 | 동작 |
 | GitHub Actions CI·Playwright 스모크 E2E·클라이언트 오류 수집 | 동작 |
@@ -273,7 +279,7 @@ docs/                    UPDATELOG, Firebase 설정 메모, 교사 가이드, �
 - 교과서 이미지 지문 추출 (원본 미저장, 181자 6.9초)
 - AI 사용량 기록·월 예산 소프트 캡
 - 30일 자동 삭제 + 교사 세션 즉시 삭제
-- Firestore 보안 규칙 단위 테스트 11개 통과
+- Firestore 보안 규칙 단위 테스트 14개 통과
 - App Check(reCAPTCHA Enterprise) 운영 Functions 강제
 - 30명 동시 입장 30/30 성공 (6.7초)
 - 10명 동시 AI 전체 수업 10/10 완료, AI 폴백 0건, 세션당 약 $0.0034

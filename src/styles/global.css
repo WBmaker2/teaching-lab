@@ -3351,3 +3351,266 @@ svg {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* ── 학습 연속성·교실 오케스트레이션·증거 팩 ── */
+.notebook-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 16px;
+}
+
+.notebook-card {
+  min-width: 0;
+}
+
+.notebook-entry {
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.notebook-label {
+  display: inline-block;
+  margin-right: 4px;
+  font-weight: 700;
+  color: var(--teal-deep);
+}
+
+.notebook-label--coral {
+  color: var(--coral-deep, #b34d3c);
+}
+
+.concept-map {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.concept-map__row {
+  display: grid;
+  grid-template-columns: minmax(80px, 1.2fr) minmax(100px, 2fr) 38px;
+  align-items: center;
+  gap: 8px;
+}
+
+.concept-map__label {
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.concept-map__bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--paper-3);
+  overflow: hidden;
+}
+
+.concept-map__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--teal), var(--sun));
+}
+
+.rejoin-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--line);
+}
+
+.pre-challenge {
+  margin: 18px 0;
+  padding: 14px;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--sun-wash);
+}
+
+.pre-challenge__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.pre-challenge__question {
+  padding: 10px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+}
+
+.pre-challenge__num {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--sun);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.pre-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+}
+
+.teacher-hint {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--sun);
+  border-radius: var(--radius-sm);
+  background: var(--sun-wash);
+}
+
+.teacher-hint strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--teal-deep);
+}
+
+.teacher-hint p {
+  font-size: 0.84rem;
+}
+
+.class-pause {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(32, 38, 31, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.class-pause__card {
+  max-width: 420px;
+  padding: 26px;
+  text-align: center;
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-lg);
+}
+
+.class-pause__card h2 {
+  margin: 14px 0 8px;
+}
+
+.class-pause__card p {
+  margin-bottom: 10px;
+  color: var(--ink-soft);
+}
+
+.projector-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--paper);
+}
+
+.projector-page--loading {
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 30px;
+  text-align: center;
+}
+
+.projector-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 22px 30px;
+  border-bottom: 2px solid var(--line);
+  background: var(--paper);
+}
+
+.projector-header h1 {
+  margin: 6px 0 2px;
+  font-size: clamp(1.8rem, 3vw, 2.6rem);
+}
+
+.projector-header p {
+  color: var(--ink-soft);
+}
+
+.projector-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.projector-chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 30px;
+}
+
+.projector-chat__inner {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.projector-chat .bubble {
+  font-size: clamp(1.1rem, 1.6vw, 1.45rem);
+  line-height: 1.6;
+  max-width: 780px;
+}
+
+.projector-chat .chat-bubble__name {
+  font-size: 0.82rem;
+}
+
+.projector-footer {
+  padding: 16px 30px 22px;
+  border-top: 2px solid var(--line);
+  background: var(--paper);
+}
+
+.projector-footer__inner {
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.projector-footer textarea {
+  font-size: 1.05rem;
+}
+
+@media (max-width: 900px) {
+  .notebook-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .projector-header {
+    flex-direction: column;
+    padding: 18px;
+  }
+
+  .projector-chat,
+  .projector-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

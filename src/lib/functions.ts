@@ -4,6 +4,12 @@ import { toAppError } from './errors';
 import type {
   JoinClassRequest,
   JoinClassResponse,
+  RejoinCodeRequest,
+  RejoinCodeResponse,
+  ProjectorStartRequest,
+  ProjectorStartResponse,
+  ProjectorEndRequest,
+  ProjectorEndResponse,
   TeacherSignInRequest,
   TeacherSignInResponse,
   TeachingFinishRequest,
@@ -42,6 +48,10 @@ import type {
   StudentReflectionSaveResponse,
   StudentAnswersSaveRequest,
   StudentAnswersSaveResponse,
+  ClassPauseRequest,
+  ClassPauseResponse,
+  StudentHintSendRequest,
+  StudentHintSendResponse,
   TransferAnswerSaveRequest,
   TransferAnswerSaveResponse,
   RetentionAnswerSaveRequest,
@@ -87,6 +97,16 @@ async function call<Request, Response>(name: string, data: Request, timeout: num
 export const api = {
   joinClass: (data: JoinClassRequest) =>
     call<JoinClassRequest, JoinClassResponse>('joinClass', data, 20_000),
+  rejoinWithCode: (data: RejoinCodeRequest) =>
+    call<RejoinCodeRequest, RejoinCodeResponse>('rejoinWithCode', data, 20_000),
+  projectorStart: (data: ProjectorStartRequest) =>
+    call<ProjectorStartRequest, ProjectorStartResponse>('projectorStart', data, 20_000),
+  projectorEnd: (data: ProjectorEndRequest) =>
+    call<ProjectorEndRequest, ProjectorEndResponse>('projectorEnd', data, 30_000),
+  setClassPause: (data: ClassPauseRequest) =>
+    call<ClassPauseRequest, ClassPauseResponse>('setClassPause', data, 15_000),
+  sendStudentHint: (data: StudentHintSendRequest) =>
+    call<StudentHintSendRequest, StudentHintSendResponse>('sendStudentHint', data, 15_000),
   teacherSignIn: (data: TeacherSignInRequest = {}) =>
     call<TeacherSignInRequest, TeacherSignInResponse>('teacherSignIn', data, 20_000),
   teachingStart: (data: TeachingStartRequest) =>

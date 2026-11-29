@@ -22,6 +22,7 @@ import {
 import { mockEvaluation, mockQuizAnswers } from '../ai/mock';
 import { conceptsForPrompt, questionsForPrompt, studentExplanationBlock } from '../ai/prompts';
 import { buildQuizResults, buildReport } from './report';
+import { updateStudentNotebook } from './learningEvidence';
 import {
   INITIAL_UNDERSTANDING,
   type HaniQuizAnswerPayload,
@@ -506,6 +507,26 @@ export const teachingFinish = onCall(
         });
         return response;
       });
+
+      if (!profile.preview) {
+        await updateStudentNotebook({
+          uid: profile.uid,
+          classroomId: profile.classroomId,
+          sessionId: sessionRef.id,
+          scenario,
+          report,
+          evaluation,
+        }).catch((error) => {
+          console.log(
+            JSON.stringify({
+              severity: 'WARNING',
+              fn: 'teachingFinish',
+              code: 'NOTEBOOK_UPDATE_FAILED',
+              message: error instanceof Error ? error.message : 'unknown',
+            }),
+          );
+        });
+      }
 
       logEvent({
         fn: 'teachingFinish',

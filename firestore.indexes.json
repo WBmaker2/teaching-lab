@@ -44,6 +44,14 @@
       ]
     },
     {
+      "collectionGroup": "teachingSessions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "projector", "order": "ASCENDING" },
+        { "fieldPath": "startedAt", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "aiUsageEvents",
       "queryScope": "COLLECTION",
       "fields": [

@@ -297,6 +297,16 @@ export function ScenarioList() {
                         <Icon name="pencil" width={15} height={15} />
                         편집
                       </Link>
+                      {scenario.status === 'published' && (
+                        <Link
+                          to={`/teacher/projector/${scenario.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn--sm"
+                        >
+                          프로젝터
+                        </Link>
+                      )}
                       <button
                         type="button"
                         className="btn btn--sm"

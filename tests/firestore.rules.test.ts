@@ -100,6 +100,21 @@ beforeAll(async () => {
       teacherUid: 'teacher1',
     });
     await setDoc(doc(db, 'questionBanks/bank1'), { classroomId: 'c1', title: '문제 은행' });
+    await setDoc(doc(db, 'studentNotebooks/student1'), {
+      classroomId: 'c1',
+      studentUid: 'student1',
+      entries: [],
+      conceptMastery: {},
+    });
+    await setDoc(doc(db, 'studentNotebooks/student3'), {
+      classroomId: 'c2',
+      studentUid: 'student3',
+      entries: [],
+      conceptMastery: {},
+    });
+    await setDoc(doc(db, 'classroomLive/c1'), { paused: true, message: '잠깐 쉬어요' });
+    await setDoc(doc(db, 'classroomLive/c2'), { paused: false });
+    await setDoc(doc(db, 'teachingSessions/session1/hints/h1'), { text: '힌트', teacherUid: 'teacher1' });
   });
 });
 
@@ -172,6 +187,33 @@ describe('Firestore 보안 규칙', () => {
     const student1 = testEnv.authenticatedContext('student1').firestore();
     await assertSucceeds(getDoc(doc(teacher1, 'questionBanks/bank1')));
     await assertFails(getDoc(doc(student1, 'questionBanks/bank1')));
+  });
+
+  it('하니의 노트북은 본인과 같은 학급 교사만 읽는다', async () => {
+    const student1 = testEnv.authenticatedContext('student1').firestore();
+    const student2 = testEnv.authenticatedContext('student2').firestore();
+    const teacher1 = testEnv.authenticatedContext('teacher1').firestore();
+    const teacher2 = testEnv.authenticatedContext('teacher2').firestore();
+    await assertSucceeds(getDoc(doc(student1, 'studentNotebooks/student1')));
+    await assertFails(getDoc(doc(student2, 'studentNotebooks/student1')));
+    await assertSucceeds(getDoc(doc(teacher1, 'studentNotebooks/student1')));
+    await assertFails(getDoc(doc(teacher2, 'studentNotebooks/student1')));
+  });
+
+  it('학급 일시정지는 같은 학급만 읽는다', async () => {
+    const student1 = testEnv.authenticatedContext('student1').firestore();
+    const student3 = testEnv.authenticatedContext('student3').firestore();
+    await assertSucceeds(getDoc(doc(student1, 'classroomLive/c1')));
+    await assertFails(getDoc(doc(student3, 'classroomLive/c1')));
+  });
+
+  it('교사 힌트는 학생 본인과 같은 학급 교사만 읽는다', async () => {
+    const student1 = testEnv.authenticatedContext('student1').firestore();
+    const student2 = testEnv.authenticatedContext('student2').firestore();
+    const teacher1 = testEnv.authenticatedContext('teacher1').firestore();
+    await assertSucceeds(getDoc(doc(student1, 'teachingSessions/session1/hints/h1')));
+    await assertFails(getDoc(doc(student2, 'teachingSessions/session1/hints/h1')));
+    await assertSucceeds(getDoc(doc(teacher1, 'teachingSessions/session1/hints/h1')));
   });
 
   it('오류·공유 코드·삭제 요청은 클라이언트가 읽지 못한다', async () => {

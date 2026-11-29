@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { Alert } from '../../components/ui/Alert';
 import { ChatBubble, TypingDots } from '../../components/ui/ChatBubble';
 import { HaniAvatar } from '../../components/ui/HaniAvatar';
@@ -55,6 +55,8 @@ export function Session() {
   const [finishElapsed, setFinishElapsed] = useState(0);
   const [error, setError] = useState<AppError | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [teacherHint, setTeacherHint] = useState<{ id: string; text: string } | null>(null);
+  const [dismissedHintId, setDismissedHintId] = useState('');
 
   const sendingRef = useRef(false);
   const autoOpenedRef = useRef(false);
@@ -112,6 +114,25 @@ export function Session() {
       active = false;
     };
   }, [sessionId, user, navigate]);
+
+  useEffect(() => {
+    if (!session) return undefined;
+    const q = query(
+      collection(db, 'teachingSessions', session.id, 'hints'),
+      orderBy('createdAt', 'desc'),
+      limit(1),
+    );
+    return onSnapshot(
+      q,
+      (snap) => {
+        const latest = snap.docs[0];
+        if (!latest) return;
+        const text = String(latest.data().text ?? '').trim();
+        if (text && latest.id !== dismissedHintId) setTeacherHint({ id: latest.id, text });
+      },
+      () => undefined,
+    );
+  }, [session, dismissedHintId]);
 
   const turnCount = session?.turnCount ?? 0;
   const canFinish = turnCount >= 4;
@@ -328,6 +349,25 @@ export function Session() {
 
       <footer className="session-footer">
         <div className="container container--student">
+          {teacherHint && (
+            <div className="teacher-hint">
+              <div>
+                <strong>선생님 힌트</strong>
+                <p>{teacherHint.text}</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => {
+                  setDismissedHintId(teacherHint.id);
+                  setTeacherHint(null);
+                }}
+                aria-label="힌트 닫기"
+              >
+                닫기
+              </button>
+            </div>
+          )}
           {error && !confirmOpen && (
             <div className="session-error">
               <Alert requestId={error.requestId}>{error.message}</Alert>

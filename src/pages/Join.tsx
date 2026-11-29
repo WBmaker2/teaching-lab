@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { signInAnonymously, signOut } from 'firebase/auth';
+import { signInAnonymously, signInWithCustomToken, signOut } from 'firebase/auth';
 import { SiteHeader } from '../components/layout/SiteShell';
 import { Alert } from '../components/ui/Alert';
 import { HaniAvatar } from '../components/ui/HaniAvatar';
@@ -28,6 +28,8 @@ export function Join() {
   const [error, setError] = useState<AppError | null>(null);
   const [notice, setNotice] = useState('');
   const [consent, setConsent] = useState(false);
+  const [mode, setMode] = useState<'join' | 'rejoin'>('join');
+  const [rejoinCode, setRejoinCode] = useState('');
 
   const isTeacher = profile?.role === 'teacher' || profile?.role === 'admin';
   const alreadyJoined = profile?.role === 'student' && Boolean(profile.classroomId);
@@ -60,9 +62,43 @@ export function Join() {
       if (!auth.currentUser) {
         await signInAnonymously(auth);
       }
-      await api.joinClass({ code: normalizedCode, nickname: normalizedNickname, consent });
+      const result = await api.joinClass({ code: normalizedCode, nickname: normalizedNickname, consent });
+      if (result.rejoinCode && auth.currentUser) {
+        window.localStorage.setItem(`teaching-lab-rejoin-${auth.currentUser.uid}`, result.rejoinCode);
+      }
       await refreshProfile();
       navigate(from || '/student', { replace: true });
+    } catch (caught) {
+      setError(toAppError(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleRejoin(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setNotice('');
+    const normalized = rejoinCode.trim().toUpperCase().replace(/[\s-]/g, '');
+    if (normalized.length < 6) {
+      setNotice('이어하기 코드를 8자리로 입력해 주세요.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      if (auth.currentUser && !auth.currentUser.isAnonymous) {
+        await signOut(auth);
+      }
+      if (!auth.currentUser) {
+        await signInAnonymously(auth);
+      }
+      const result = await api.rejoinWithCode({ code: normalized });
+      await signInWithCustomToken(auth, result.token);
+      if (auth.currentUser) {
+        window.localStorage.setItem(`teaching-lab-rejoin-${auth.currentUser.uid}`, normalized);
+      }
+      await refreshProfile();
+      navigate('/student', { replace: true });
     } catch (caught) {
       setError(toAppError(caught));
     } finally {
@@ -129,10 +165,30 @@ export function Join() {
                 ) : (
                   <>
                     <span className="eyebrow">학생 입장</span>
-                    <h1 style={{ marginTop: 10 }}>하니의 선생님이 되어 볼까요?</h1>
-                    <p className="muted" style={{ marginBottom: 22 }}>
-                      선생님이 알려 준 학급 코드와 내 별명을 입력해요. 구글 계정은 필요 없어요.
+                    <h1 style={{ marginTop: 10 }}>
+                      {mode === 'rejoin' ? '기기를 바꿔도 이어서 해요' : '하니의 선생님이 되어 볼까요?'}
+                    </h1>
+                    <p className="muted" style={{ marginBottom: 14 }}>
+                      {mode === 'rejoin'
+                        ? '전에 저장해 둔 8자리 이어하기 코드를 입력하면 같은 기록으로 돌아와요.'
+                        : '선생님이 알려 준 학급 코드와 내 별명을 입력해요. 구글 계정은 필요 없어요.'}
                     </p>
+                    <div className="row" style={{ gap: 6, marginBottom: 18 }}>
+                      <button
+                        type="button"
+                        className={`btn btn--sm${mode === 'join' ? ' btn--primary' : ''}`}
+                        onClick={() => setMode('join')}
+                      >
+                        학급 코드로 입장
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn--sm${mode === 'rejoin' ? ' btn--primary' : ''}`}
+                        onClick={() => setMode('rejoin')}
+                      >
+                        이어하기 코드로 입장
+                      </button>
+                    </div>
 
                     {notice && (
                       <div style={{ marginBottom: 14 }}>
@@ -145,7 +201,48 @@ export function Join() {
                       </div>
                     )}
 
-                    <form className="stack" onSubmit={handleSubmit} noValidate>
+                    <form
+                      className="stack"
+                      onSubmit={handleRejoin}
+                      noValidate
+                      style={{ display: mode === 'rejoin' ? undefined : 'none' }}
+                    >
+                      <div className="field">
+                        <label htmlFor="rejoin-code">이어하기 코드</label>
+                        <input
+                          id="rejoin-code"
+                          className="input input--code"
+                          value={rejoinCode}
+                          onChange={(event) => setRejoinCode(event.target.value.toUpperCase())}
+                          placeholder="예: ABCD2345"
+                          autoComplete="one-time-code"
+                          maxLength={16}
+                          aria-describedby="rejoin-code-help"
+                        />
+                        <span className="field__hint" id="rejoin-code-help">
+                          기기를 바꿀 때 저장해 둔 8자리 코드를 입력해요.
+                        </span>
+                      </div>
+                      <StickerButton
+                        type="submit"
+                        variant="primary"
+                        size="lg"
+                        block
+                        pulse
+                        loading={submitting}
+                        disabled={!rejoinCode.trim()}
+                        iconAfter="arrow-right"
+                      >
+                        {submitting ? '기록을 불러오는 중' : '이어서 하기'}
+                      </StickerButton>
+                    </form>
+
+                    <form
+                      className="stack"
+                      onSubmit={handleSubmit}
+                      noValidate
+                      style={{ display: mode === 'join' ? undefined : 'none' }}
+                    >
                       <div className="field">
                         <label htmlFor="class-code">학급 코드</label>
                         <input
@@ -209,7 +306,10 @@ export function Join() {
                       </StickerButton>
                     </form>
 
-                    <p className="tiny muted" style={{ marginTop: 16 }}>
+                    <p
+                      className="tiny muted"
+                      style={{ marginTop: 16, display: mode === 'join' ? undefined : 'none' }}
+                    >
                       계속하면 수업 기록 저장에 필요한 최소 정보(별명, 학급, 대화 기록)만 수집하는 데 동의하게 돼요.
                     </p>
                   </>

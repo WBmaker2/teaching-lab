@@ -82,7 +82,7 @@ Functions는 `OPENCODE_API_KEY` 를 항상 선언합니다.
 PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH npm run test:rules
 ```
 
-학생 본인 세션만 읽기, 같은 반 친구 세션 차단, 교사 학급 범위, 직접 쓰기 차단, 새 로그 컬렉션 차단 등 11개 케이스를 확인합니다.
+학생 본인 세션만 읽기, 같은 반 친구 세션 차단, 교사 학급 범위, 직접 쓰기 차단, 새 로그 컬렉션 차단, 노트북·힌트·일시정지 접근 범위 등 14개 케이스를 확인합니다.
 
 ## App Check
 

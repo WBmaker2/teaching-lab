@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../app/providers';
 import { HaniAvatar } from '../ui/HaniAvatar';
+import { ClassPauseGate } from './ClassPauseGate';
 
 export function LoadingScreen({ label = '수업을 준비하고 있어요' }: { label?: string }) {
   return (
@@ -43,7 +44,7 @@ export function RequireStudent({ children }: { children: ReactNode }) {
   if (loading || probing) return <LoadingScreen label="내 수업을 찾고 있어요" />;
   if (!user || !profile) return <Navigate to="/join" state={{ from: location.pathname }} replace />;
   if (profile.role === 'teacher' || profile.role === 'admin') return <Navigate to="/teacher" replace />;
-  return <>{children}</>;
+  return <ClassPauseGate>{children}</ClassPauseGate>;
 }
 
 export function RequireTeacher({ children }: { children: ReactNode }) {

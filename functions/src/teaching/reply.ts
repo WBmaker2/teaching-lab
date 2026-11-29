@@ -2,7 +2,7 @@ import { onCall } from 'firebase-functions/v2/https';
 import { FieldValue, type DocumentData } from 'firebase-admin/firestore';
 import haniSystemTemplate from '../../../shared/prompts/hani.system.v1.md';
 import { db } from '../shared/firebase';
-import { requireStudent } from '../shared/auth';
+import { requireProfile } from '../shared/auth';
 import { appError, newRequestId } from '../shared/errors';
 import { logEvent } from '../shared/logger';
 import { AI_OPTIONS } from '../shared/options';
@@ -47,6 +47,7 @@ async function generateReply(args: {
   sessionId: string;
   requestId: string;
   uid: string;
+  kind: 'student' | 'teacher';
   deadlineAt: number;
 }): Promise<HaniReplyPayload> {
   const { scenario, turns, safeText, turnIndex, sessionId, requestId } = args;
@@ -96,7 +97,7 @@ async function generateReply(args: {
     deadlineAt: args.deadlineAt,
     usageContext: {
       uid: args.uid,
-      kind: 'student',
+      kind: args.kind,
       feature: 'teaching_reply',
       classroomId: scenario.classroomId,
     },
@@ -131,13 +132,22 @@ export const teachingReply = onCall(
     const uid = request.auth?.uid;
 
     try {
-      const profile = await requireStudent(uid);
+      const profile = await requireProfile(uid);
       const input = parseInput(teachingReplySchema, request.data) as TeachingReplyRequest;
 
       const sessionRef = db.doc(`teachingSessions/${input.sessionId}`);
       const sessionSnap = await sessionRef.get();
       if (!sessionSnap.exists) throw appError('FORBIDDEN', '수업을 찾을 수 없어요.', requestId);
       const session = asSession(sessionSnap.data() ?? {});
+      const isProjector = session.projector === true;
+      if (isProjector) {
+        if (profile.role !== 'teacher' && profile.role !== 'admin') {
+          throw appError('FORBIDDEN', '프로젝터 모드는 선생님만 사용할 수 있어요.', requestId);
+        }
+        if (session.studentUid !== profile.uid) throw appError('FORBIDDEN', undefined, requestId);
+      } else if (profile.role !== 'student') {
+        throw appError('FORBIDDEN', '학생 계정으로만 이용할 수 있어요.', requestId);
+      }
       if (session.studentUid !== profile.uid || session.classroomId !== profile.classroomId) {
         throw appError('FORBIDDEN', undefined, requestId);
       }
@@ -180,7 +190,8 @@ export const teachingReply = onCall(
         .sort((a, b) => compareTurnIds(a.id, b.id));
 
       const mock = isMockMode();
-      await reserveQuota(profile.uid, 'student', mock);
+      const usageKind: 'teacher' | 'student' = isProjector ? 'teacher' : 'student';
+      await reserveQuota(profile.uid, usageKind, mock);
 
       let hani: HaniReplyPayload;
       let aiFallback = false;
@@ -203,6 +214,7 @@ export const teachingReply = onCall(
             sessionId: sessionRef.id,
             requestId,
             uid: profile.uid,
+            kind: usageKind,
             deadlineAt: startedAt + 50_000,
           });
         } catch (error) {

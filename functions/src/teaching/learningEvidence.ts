@@ -20,7 +20,14 @@ import type {
   TransferAnswerSaveRequest,
   TransferAnswerSaveResponse,
 } from '../../../shared/contracts/teacher';
-import type { TeachingEvaluation, TeachingSession } from '../../../shared/contracts/teaching';
+import type {
+  ConceptMastery,
+  NotebookEntry,
+  TeachingEvaluation,
+  TeachingReport,
+  TeachingScenario,
+  TeachingSession,
+} from '../../../shared/contracts/teaching';
 import { clampScore, conceptScoreOf, gradeQuizAnswer, quizScoreOf, understandingAfterOf } from '../../../shared/scoring';
 
 const sessionInput = z.object({ sessionId: z.string().trim().min(1).max(128) });
@@ -35,6 +42,62 @@ function agreementOf(evaluation: TeachingEvaluation | undefined, levels: Record<
   if (!evaluation || evaluation.concepts.length === 0) return 0;
   const same = evaluation.concepts.filter((concept) => levels[concept.id] === concept.level).length;
   return Math.round((same / evaluation.concepts.length) * 100);
+}
+
+function masteryKey(label: string): string {
+  return label.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/** 수업이 끝난 뒤 하니의 노트북과 개념 지도를 갱신한다. */
+export async function updateStudentNotebook(args: {
+  uid: string;
+  classroomId: string;
+  sessionId: string;
+  scenario: TeachingScenario;
+  report: TeachingReport;
+  evaluation?: TeachingEvaluation;
+}): Promise<void> {
+  const ref = db.doc(`studentNotebooks/${args.uid}`);
+  const snap = await ref.get();
+  const current = snap.data() ?? {};
+  const currentEntries = Array.isArray(current.entries) ? (current.entries as NotebookEntry[]) : [];
+  const entry: NotebookEntry = {
+    sessionId: args.sessionId,
+    scenarioId: args.scenario.id,
+    title: args.scenario.title,
+    understood: args.report.strengths[0] ?? '',
+    stillLearning: args.report.gaps[0]?.label ?? '',
+    haniNote: args.report.haniNote,
+    createdAt: new Date().toISOString(),
+  };
+  const entries = [...currentEntries, entry].slice(-20);
+
+  const mastery: Record<string, ConceptMastery> = {
+    ...((current.conceptMastery as Record<string, ConceptMastery> | undefined) ?? {}),
+  };
+  for (const concept of args.evaluation?.concepts ?? []) {
+    const key = masteryKey(concept.label);
+    const previous = mastery[key];
+    mastery[key] = {
+      label: concept.label,
+      levelSum: (previous?.levelSum ?? 0) + concept.level,
+      count: (previous?.count ?? 0) + 1,
+      lastLevel: concept.level,
+      lastSeen: new Date().toISOString(),
+      scenarioTitle: args.scenario.title,
+    };
+  }
+
+  await ref.set(
+    {
+      classroomId: args.classroomId,
+      studentUid: args.uid,
+      entries,
+      conceptMastery: mastery,
+      updatedAt: new Date(),
+    },
+    { merge: true },
+  );
 }
 
 export const teacherReviewSave = onCall(

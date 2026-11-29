@@ -7,6 +7,7 @@ import { HaniAvatar } from '../../components/ui/HaniAvatar';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, ConceptChip, EmptyState, PaperCard } from '../../components/ui/PaperCard';
 import { StickerButton } from '../../components/ui/StickerButton';
+import { StudentPreChallenge } from '../../components/student/StudentPreChallenge';
 import { useAuth } from '../../app/providers';
 import { db } from '../../lib/firebase';
 import { api } from '../../lib/functions';
@@ -22,6 +23,7 @@ export function LessonIntro() {
   const [error, setError] = useState<AppError | null>(null);
   const [starting, setStarting] = useState(false);
   const [selfRating, setSelfRating] = useState<0 | 1 | 2 | 3>(0);
+  const [preAnswers, setPreAnswers] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!scenarioId) return;
@@ -68,7 +70,19 @@ export function LessonIntro() {
     setStarting(true);
     setError(null);
     try {
-      const result = await api.teachingStart({ scenarioId: scenario.id, selfRating });
+      const hasPreAnswers = Object.values(preAnswers).some((value) => value.trim().length > 0);
+      const result = await api.teachingStart({
+        scenarioId: scenario.id,
+        selfRating,
+        ...(hasPreAnswers && scenario.studentQuestions?.length
+          ? {
+              preAnswers: scenario.studentQuestions.map((question) => ({
+                questionId: question.id,
+                answer: (preAnswers[question.id] ?? '').trim(),
+              })),
+            }
+          : {}),
+      });
       navigate(`/student/session/${result.sessionId}`, { replace: true });
     } catch (caught) {
       setError(toAppError(caught));
@@ -167,6 +181,16 @@ export function LessonIntro() {
                   하니는 정답을 알려 주지 않아요. 네 설명을 듣고 <strong>스스로 이해한 만큼만</strong> 답해요.
                 </div>
               </div>
+
+              {scenario.studentQuestions?.length ? (
+                <StudentPreChallenge
+                  questions={scenario.studentQuestions}
+                  answers={preAnswers}
+                  onChange={(questionId, value) =>
+                    setPreAnswers((previous) => ({ ...previous, [questionId]: value }))
+                  }
+                />
+              ) : null}
 
               <div className="self-check">
                 <div className="self-check__head">

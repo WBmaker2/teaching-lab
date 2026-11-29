@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { SiteFooter, SiteHeader } from '../../components/layout/SiteShell';
 import { Alert } from '../../components/ui/Alert';
 import { HaniAvatar } from '../../components/ui/HaniAvatar';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, ConceptChip, EmptyState, PaperCard } from '../../components/ui/PaperCard';
 import { StickerButton } from '../../components/ui/StickerButton';
+import { NotebookPanel } from '../../components/student/NotebookPanel';
 import { useAuth } from '../../app/providers';
 import { db } from '../../lib/firebase';
 import { api } from '../../lib/functions';
 import { toAppError } from '../../lib/errors';
 import { dateLabel, scoreBand, sessionStatusLabel } from '../../lib/profile';
-import type { TeachingScenario, TeachingSession } from '../../../shared/contracts/teaching';
+import type { StudentNotebook, TeachingScenario, TeachingSession } from '../../../shared/contracts/teaching';
 
 type ScenarioWithId = TeachingScenario & { id: string };
 type SessionWithId = TeachingSession & { id: string };
@@ -31,6 +32,7 @@ export function StudentHome() {
   const location = useLocation();
   const [scenarios, setScenarios] = useState<ScenarioWithId[]>([]);
   const [sessions, setSessions] = useState<SessionWithId[]>([]);
+  const [notebook, setNotebook] = useState<StudentNotebook | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -47,7 +49,7 @@ export function StudentHome() {
 
     async function load() {
       try {
-        const [scenarioSnap, sessionSnap] = await Promise.all([
+        const [scenarioSnap, sessionSnap, notebookSnap] = await Promise.all([
           getDocs(
             query(
               collection(db, 'teachingScenarios'),
@@ -64,10 +66,12 @@ export function StudentHome() {
               limit(12),
             ),
           ),
+          getDoc(doc(db, 'studentNotebooks', profile!.uid)).catch(() => null),
         ]);
         if (!active) return;
         setScenarios(scenarioSnap.docs.map((doc) => ({ ...(doc.data() as TeachingScenario), id: doc.id })));
         setSessions(sessionSnap.docs.map((doc) => ({ ...(doc.data() as TeachingSession), id: doc.id })));
+        setNotebook(notebookSnap?.exists() ? (notebookSnap.data() as StudentNotebook) : null);
       } catch {
         if (active) setError('수업 목록을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.');
       } finally {
@@ -103,6 +107,9 @@ export function StudentHome() {
   );
   const misconception = featured?.misconceptions[0]?.statement.replace(/[.!?。]+$/, '') ?? '';
   const scenarioTitle = new Map(scenarios.map((scenario) => [scenario.id, scenario.title]));
+  const rejoinCode = profile?.uid
+    ? window.localStorage.getItem(`teaching-lab-rejoin-${profile.uid}`) ?? undefined
+    : undefined;
 
   async function handleRetention() {
     if (!reviewSession || !retentionDraft.trim()) return;
@@ -189,6 +196,10 @@ export function StudentHome() {
               </div>
             </PaperCard>
           )}
+
+          <div style={{ marginBottom: 22 }}>
+            <NotebookPanel notebook={notebook} rejoinCode={rejoinCode} />
+          </div>
 
           {error && (
             <div style={{ marginBottom: 18 }}>

@@ -13,6 +13,7 @@ import { TeacherDashboard } from '../pages/teacher/TeacherDashboard';
 import { TeacherSettings } from '../pages/teacher/TeacherSettings';
 import { ScenarioList } from '../pages/teacher/ScenarioList';
 import { ScenarioBuilder } from '../pages/teacher/ScenarioBuilder';
+import { Projector } from '../pages/teacher/Projector';
 import { SessionReport } from '../pages/teacher/SessionReport';
 import { FactoryHome } from '../pages/teacher/FactoryHome';
 import { FactoryEditor } from '../pages/teacher/FactoryEditor';
@@ -94,6 +95,14 @@ export const router = createBrowserRouter([
     element: (
       <RequireTeacher>
         <ScenarioBuilder />
+      </RequireTeacher>
+    ),
+  },
+  {
+    path: '/teacher/projector/:scenarioId',
+    element: (
+      <RequireTeacher>
+        <Projector />
       </RequireTeacher>
     ),
   },

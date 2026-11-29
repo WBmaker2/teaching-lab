@@ -356,6 +356,32 @@ export function Report() {
             </div>
           </section>
 
+          {studentQuestions && studentQuestions.length > 0 && session.studentPreAnswers?.length ? (
+            <PaperCard tint="sun" className="report-section" style={{ marginTop: 18 }}>
+              <div className="row row--between" style={{ marginBottom: 8 }}>
+                <h2>
+                  <Icon name="clock" />
+                  수업 전 내 답
+                </h2>
+                <Badge tone="sun">사전 확인</Badge>
+              </div>
+              <div className="stack" style={{ gap: 8 }}>
+                {session.studentPreAnswers.map((answer) => {
+                  const question = studentQuestions.find((item) => item.id === answer.questionId);
+                  return (
+                    <div key={answer.questionId} className="small">
+                      <strong>{question?.text ?? '확인 문항'}</strong>
+                      <div className="muted">{answer.answer || '답하지 않았어요.'}</div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="tiny muted" style={{ marginTop: 8 }}>
+                수업 후 같은 문제에 다시 답하면 성장을 비교할 수 있어요.
+              </p>
+            </PaperCard>
+          ) : null}
+
           {studentQuestions && studentQuestions.length > 0 && (
             <StudentChallenge
               sessionId={session.id}

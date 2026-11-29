@@ -7,6 +7,7 @@ import { logEvent } from '../shared/logger';
 import { BASE_OPTIONS } from '../shared/options';
 import { joinClassSchema, parseInput } from '../shared/validate';
 import { failCallable } from '../shared/callable';
+import { issueRejoinCode } from './rejoinCode';
 import type { JoinClassRequest, JoinClassResponse } from '../../../shared/contracts/classroom';
 
 interface ClassroomDoc {
@@ -39,6 +40,7 @@ export const joinClass = onCall(
         const classroomSnap = await db.doc(`classrooms/${existing.classroomId}`).get();
         if (classroomSnap.exists) {
           const classroom = classroomSnap.data() as ClassroomDoc;
+          const rejoinCode = await issueRejoinCode(uid, existing.classroomId).catch(() => undefined);
           return {
             classroom: {
               id: existing.classroomId,
@@ -49,6 +51,7 @@ export const joinClass = onCall(
             },
             studentLabel: existing.label,
             alreadyJoined: true,
+            ...(rejoinCode ? { rejoinCode } : {}),
           };
         }
       }
@@ -115,6 +118,7 @@ export const joinClass = onCall(
         meta: { classroomId: classroomDoc.id },
       });
 
+      const rejoinCode = await issueRejoinCode(uid, classroomDoc.id).catch(() => undefined);
       return {
         classroom: {
           id: classroomDoc.id,
@@ -125,6 +129,7 @@ export const joinClass = onCall(
         },
         studentLabel: nickname,
         alreadyJoined: false,
+        ...(rejoinCode ? { rejoinCode } : {}),
       };
     } catch (error) {
       failCallable(error, { fn: 'joinClass', requestId, uid, startedAt });

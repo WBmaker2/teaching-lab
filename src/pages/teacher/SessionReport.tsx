@@ -16,7 +16,13 @@ import { csvTimestamp, downloadCsv, type CsvCell } from '../../lib/csv';
 import { dateLabel } from '../../lib/profile';
 import { compareTurnIds } from '../../../shared/turnOrder';
 import { correctAnswerLabel } from '../../../shared/scoring';
-import type { TeachingScenario, TeachingSession, TeachingTurn } from '../../../shared/contracts/teaching';
+import type {
+  ConceptMastery,
+  StudentNotebook,
+  TeachingScenario,
+  TeachingSession,
+  TeachingTurn,
+} from '../../../shared/contracts/teaching';
 
 type SessionWithId = TeachingSession & { id: string };
 type ScenarioWithId = TeachingScenario & { id: string };
@@ -54,6 +60,11 @@ export function SessionReport() {
   const [reviewSaving, setReviewSaving] = useState(false);
   const [reviewMessage, setReviewMessage] = useState('');
   const [reviewError, setReviewError] = useState('');
+  const [hintText, setHintText] = useState('');
+  const [hintSaving, setHintSaving] = useState(false);
+  const [hintMessage, setHintMessage] = useState('');
+  const [hintError, setHintError] = useState('');
+  const [notebook, setNotebook] = useState<StudentNotebook | null>(null);
 
   useEffect(() => {
     if (!sessionId || !profile?.uid) return;
@@ -82,15 +93,17 @@ export function SessionReport() {
         setReviewClarity(data.teacherReview?.clarityScore ?? data.report?.clarityScore ?? 80);
         setReviewComment(data.teacherReview?.comment ?? '');
 
-        const [scenarioSnap, turnsSnap, noteSnap] = await Promise.all([
+        const [scenarioSnap, turnsSnap, noteSnap, notebookSnap] = await Promise.all([
           getDoc(doc(db, 'teachingScenarios', data.scenarioId)),
           getDocs(collection(db, 'teachingSessions', data.id, 'turns')),
           getDoc(doc(db, 'teachingSessions', data.id, 'teacherNotes', profile!.uid)),
+          getDoc(doc(db, 'studentNotebooks', data.studentUid)).catch(() => null),
         ]);
         if (!active) return;
         if (scenarioSnap.exists()) {
           setScenario({ ...(scenarioSnap.data() as TeachingScenario), id: scenarioSnap.id });
         }
+        setNotebook(notebookSnap?.exists() ? (notebookSnap.data() as StudentNotebook) : null);
         setTurns(
           turnsSnap.docs
             .map((item) => ({ ...(item.data() as TeachingTurn), id: item.id }))
@@ -234,6 +247,22 @@ export function SessionReport() {
     }
   }
 
+  async function handleSendHint() {
+    if (!session || !hintText.trim()) return;
+    setHintSaving(true);
+    setHintError('');
+    setHintMessage('');
+    try {
+      await api.sendStudentHint({ sessionId: session.id, text: hintText.trim() });
+      setHintMessage('힌트를 보냈어요. 학생 화면에 표시됩니다.');
+      setHintText('');
+    } catch (caught) {
+      setHintError(toAppError(caught).message);
+    } finally {
+      setHintSaving(false);
+    }
+  }
+
   async function handleDelete() {
     if (!session) return;
     setDeleting(true);
@@ -267,10 +296,20 @@ export function SessionReport() {
   const report = session.report;
   const evaluation = session.evaluation;
   const flags = session.flags ?? [];
+  const mastery = Object.values(notebook?.conceptMastery ?? {})
+    .map((item: ConceptMastery) => ({
+      ...item,
+      percent: item.count > 0 ? Math.round((item.levelSum / (item.count * 2)) * 100) : 0,
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
   const challengeQuestions =
     session.scenarioSnapshot?.studentQuestions ?? scenario?.studentQuestions ?? [];
   const challengeAnswerById = new Map(
     (session.studentAnswers ?? []).map((answer) => [answer.questionId, answer]),
+  );
+  const preAnswerById = new Map(
+    (session.studentPreAnswers ?? []).map((answer) => [answer.questionId, answer]),
   );
 
   return (
@@ -508,6 +547,15 @@ export function SessionReport() {
                   </div>
                   <p className="tiny muted" style={{ marginBottom: 12 }}>
                     학생이 직접 푼 문제예요. 하니 쪽지시험과 별개로 기록됩니다.
+                    {preAnswerById.size > 0 && (
+                      <>
+                        {' '}수업 전{' '}
+                        {challengeQuestions.filter((question) => preAnswerById.get(question.id)?.correct).length}/
+                        {challengeQuestions.length} → 수업 후{' '}
+                        {challengeQuestions.filter((question) => challengeAnswerById.get(question.id)?.correct).length}/
+                        {challengeQuestions.length}
+                      </>
+                    )}
                   </p>
                   <div className="stack">
                     {challengeQuestions.map((question, index) => {
@@ -531,6 +579,12 @@ export function SessionReport() {
                               {answer ? (answer.correct ? '정답' : '오답') : '미응답'}
                             </span>
                           </div>
+                          {preAnswerById.get(question.id) && (
+                            <div className="result-card__answer" style={{ opacity: 0.75 }}>
+                              <strong>수업 전 답</strong>
+                              {preAnswerById.get(question.id)?.answer || '미응답'}
+                            </div>
+                          )}
                           <div className="result-card__answer">
                             <strong>학생의 답</strong>
                             {answer?.answer || '아직 답하지 않았어요.'}
@@ -547,6 +601,73 @@ export function SessionReport() {
             </div>
 
             <div className="stack">
+              <PaperCard>
+                <div className="row row--between" style={{ marginBottom: 8 }}>
+                  <h2 className="display" style={{ fontSize: '1.2rem' }}>
+                    학생 개념 지도
+                  </h2>
+                  <Badge tone="muted">{notebook?.entries?.length ?? 0}개 기록</Badge>
+                </div>
+                {mastery.length === 0 ? (
+                  <p className="small muted">이 학생의 누적 개념 기록이 아직 없어요.</p>
+                ) : (
+                  <div className="concept-map">
+                    {mastery.map((concept) => (
+                      <div className="concept-map__row" key={concept.label}>
+                        <div className="concept-map__label" title={concept.label}>{concept.label}</div>
+                        <div className="concept-map__bar" aria-label={`${concept.label} ${concept.percent}%`}>
+                          <span style={{ width: `${concept.percent}%` }} />
+                        </div>
+                        <span className="tiny muted">{concept.percent}%</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {notebook?.entries?.at(-1) && (
+                  <p className="tiny muted" style={{ marginTop: 10 }}>
+                    최근 기록: {notebook.entries.at(-1)?.title} · {notebook.entries.at(-1)?.understood}
+                  </p>
+                )}
+              </PaperCard>
+
+              {session.status === 'teaching' && (
+                <PaperCard tint="sun">
+                  <h2 className="display" style={{ fontSize: '1.2rem', marginBottom: 8 }}>
+                    수업 중 힌트 보내기
+                  </h2>
+                  <p className="tiny muted" style={{ marginBottom: 8 }}>
+                    정답 대신 설명 방향을 알려 주세요. 학생 화면에 바로 표시됩니다.
+                  </p>
+                  <div className="field">
+                    <label className="sr-only" htmlFor="student-hint">힌트 내용</label>
+                    <textarea
+                      id="student-hint"
+                      className="textarea"
+                      rows={3}
+                      maxLength={300}
+                      value={hintText}
+                      onChange={(event) => setHintText(event.target.value)}
+                      placeholder="예: 같은 크기의 피자를 떠올리며 한 조각이 얼마나 큰지 비교해 보라고 해 주세요."
+                    />
+                  </div>
+                  {hintError && <Alert>{hintError}</Alert>}
+                  {hintMessage && <Alert variant="info">{hintMessage}</Alert>}
+                  <div className="row row--between" style={{ marginTop: 8 }}>
+                    <span className="tiny muted">{hintText.length}/300</span>
+                    <StickerButton
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      loading={hintSaving}
+                      disabled={!hintText.trim()}
+                      onClick={handleSendHint}
+                    >
+                      힌트 보내기
+                    </StickerButton>
+                  </div>
+                </PaperCard>
+              )}
+
               <PaperCard>
                 <div className="row row--between" style={{ marginBottom: 10 }}>
                   <h2 className="display" style={{ fontSize: '1.2rem' }}>

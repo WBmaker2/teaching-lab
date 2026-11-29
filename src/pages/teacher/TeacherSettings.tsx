@@ -65,7 +65,7 @@ export function TeacherSettings() {
               <Icon name="arrow-left" width={15} height={15} style={{ display: 'inline', verticalAlign: -2 }} /> 대시보드
             </Link>
             <Badge tone="muted" noDot>
-              Phase 4 · v0.13.0
+              Phase 4 · v0.15.0
             </Badge>
           </div>
 
@@ -136,7 +136,7 @@ export function TeacherSettings() {
               <div className="settings-list">
                 <div className="settings-row">
                   <span className="settings-row__label">버전</span>
-                  <span className="settings-row__value mono">0.13.0 (Phase 4)</span>
+                  <span className="settings-row__value mono">0.15.0 (Phase 4)</span>
                 </div>
                 <div className="settings-row">
                   <span className="settings-row__label">AI 연결</span>

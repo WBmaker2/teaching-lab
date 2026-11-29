@@ -1,7 +1,10 @@
 import { joinClass } from './classroom/join';
+import { rejoinWithCode } from './classroom/rejoin';
 import { teacherSignIn } from './classroom/teacher';
 import { classroomCreate } from './classroom/create';
 import { teachingStart } from './teaching/start';
+import { projectorEnd, projectorStart } from './teaching/projector';
+import { sendStudentHint, setClassPause } from './teaching/orchestration';
 import { teachingReply } from './teaching/reply';
 import { teachingFinish } from './teaching/finish';
 import { teachingRetry } from './teaching/retry';
@@ -39,9 +42,14 @@ import { requestDataDeletion } from './privacy/dataDeletion';
 
 export {
   joinClass,
+  rejoinWithCode,
   teacherSignIn,
   classroomCreate,
   teachingStart,
+  projectorStart,
+  projectorEnd,
+  setClassPause,
+  sendStudentHint,
   teachingReply,
   teachingFinish,
   teachingRetry,

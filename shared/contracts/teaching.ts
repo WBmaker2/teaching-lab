@@ -152,6 +152,39 @@ export interface StudentChallengeAnswer {
   correct: boolean;
 }
 
+/** 제출 전 답안. 정답 여부는 서버가 계산한다. */
+export interface StudentAnswerInput {
+  questionId: string;
+  answer: string;
+}
+
+export interface NotebookEntry {
+  sessionId: string;
+  scenarioId: string;
+  title: string;
+  understood: string;
+  stillLearning: string;
+  haniNote: string;
+  createdAt: string;
+}
+
+export interface ConceptMastery {
+  label: string;
+  levelSum: number;
+  count: number;
+  lastLevel: 0 | 1 | 2;
+  lastSeen: string;
+  scenarioTitle: string;
+}
+
+export interface StudentNotebook {
+  classroomId: string;
+  studentUid: string;
+  entries: NotebookEntry[];
+  conceptMastery: Record<string, ConceptMastery>;
+  updatedAt?: unknown;
+}
+
 export interface HaniQuizResult {
   questionId: string;
   kind: QuizKind;
@@ -204,6 +237,10 @@ export interface TeachingSession {
   retrySessionId?: string | null;
   /** 교사 체험용 세션. 실제 학생 기록·대시보드 집계에서 제외한다. */
   preview?: boolean;
+  /** 교사 시범 설명용 세션. 학생 리포트·집계에서 제외한다. */
+  projector?: boolean;
+  /** 수업 전 독립 확인 문항 답안. 학생 도전 문제(studentQuestions)를 수업 전에 푼 기록. */
+  studentPreAnswers?: StudentChallengeAnswer[];
   /** 수업 시작 시점의 시나리오 전체 스냅샷. 수업 중 교사 수정과 분리한다. */
   scenarioSnapshot?: TeachingScenario;
   scenarioVersion?: number;

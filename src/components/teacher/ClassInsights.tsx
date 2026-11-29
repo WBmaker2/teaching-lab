@@ -66,6 +66,42 @@ function studentsNeedingHelp(sessions: SessionWithId[], titleById: Map<string, s
     }));
 }
 
+function evidenceStats(sessions: SessionWithId[]): {
+  total: number;
+  preRate: number;
+  postRate: number;
+  gain: number;
+  retentionCount: number;
+  retentionRate: number;
+} {
+  let total = 0;
+  let preCorrect = 0;
+  let postCorrect = 0;
+  for (const session of sessions) {
+    const pre = session.studentPreAnswers ?? [];
+    const post = session.studentAnswers ?? [];
+    if (pre.length === 0 || post.length === 0) continue;
+    const postById = new Map(post.map((answer) => [answer.questionId, answer]));
+    for (const answer of pre) {
+      const after = postById.get(answer.questionId);
+      if (!after) continue;
+      total += 1;
+      if (answer.correct) preCorrect += 1;
+      if (after.correct) postCorrect += 1;
+    }
+  }
+  const retentionSessions = sessions.filter((session) => session.retentionCorrect !== undefined);
+  const retentionCorrect = retentionSessions.filter((session) => session.retentionCorrect === true).length;
+  return {
+    total,
+    preRate: total > 0 ? Math.round((preCorrect / total) * 100) : 0,
+    postRate: total > 0 ? Math.round((postCorrect / total) * 100) : 0,
+    gain: total > 0 ? Math.round(((postCorrect - preCorrect) / total) * 100) : 0,
+    retentionCount: retentionSessions.length,
+    retentionRate: retentionSessions.length > 0 ? Math.round((retentionCorrect / retentionSessions.length) * 100) : 0,
+  };
+}
+
 function retryGrowth(sessions: SessionWithId[]): { count: number; average: number } {
   const byId = new Map(sessions.map((session) => [session.id, session]));
   const deltas: number[] = [];
@@ -89,11 +125,14 @@ export function ClassInsights({
   sessions: SessionWithId[];
   titleById: Map<string, string>;
 }) {
-  const completed = sessions.filter((session) => session.status === 'report' && !session.preview);
+  const completed = sessions.filter(
+    (session) => session.status === 'report' && !session.preview && !session.projector,
+  );
   const stats = conceptStats(completed);
   const gapStats = stats.filter((stat) => stat.level0 + stat.level1 > 0);
   const needs = studentsNeedingHelp(completed, titleById);
   const growth = retryGrowth(completed);
+  const evidence = evidenceStats(completed);
   const fallbackCount = completed.filter(
     (session) =>
       (session.flags?.includes('ai_fallback') || session.provisional) &&
@@ -210,6 +249,45 @@ export function ClassInsights({
           <p className="tiny" style={{ marginTop: 12, color: 'var(--coral-deep)' }}>
             AI 폴백·잠정 결과 {fallbackCount}건은 교사 확인이 필요해요.
           </p>
+        )}
+      </PaperCard>
+
+      <PaperCard>
+        <div className="row row--between" style={{ marginBottom: 10 }}>
+          <h2 className="display" style={{ fontSize: '1.25rem' }}>
+            증거 팩
+          </h2>
+          <Badge tone={evidence.total > 0 ? 'teal' : 'muted'}>{evidence.total}개 응답</Badge>
+        </div>
+        {evidence.total === 0 ? (
+          <p className="small muted">수업 전·후 같은 확인 문항에 답하면 성장이 집계돼요.</p>
+        ) : (
+          <div className="stack" style={{ gap: 10 }}>
+            <div className="two-col">
+              <div>
+                <div className="tiny muted">수업 전 정답률</div>
+                <strong className="display" style={{ fontSize: '1.8rem' }}>{evidence.preRate}%</strong>
+              </div>
+              <div>
+                <div className="tiny muted">수업 후 정답률</div>
+                <strong className="display" style={{ fontSize: '1.8rem', color: 'var(--teal-deep)' }}>
+                  {evidence.postRate}%
+                </strong>
+              </div>
+            </div>
+            <div className="row row--between">
+              <span className="small">변화</span>
+              <Badge tone={evidence.gain > 0 ? 'teal' : evidence.gain < 0 ? 'coral' : 'muted'}>
+                {evidence.gain > 0 ? '+' : ''}{evidence.gain}%p
+              </Badge>
+            </div>
+            <div className="row row--between">
+              <span className="small">다음 날 복습 정답률</span>
+              <span className="small">
+                {evidence.retentionCount > 0 ? `${evidence.retentionRate}% (${evidence.retentionCount}명)` : '아직 없음'}
+              </span>
+            </div>
+          </div>
         )}
       </PaperCard>
     </div>

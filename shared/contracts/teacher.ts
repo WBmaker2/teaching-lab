@@ -310,3 +310,21 @@ export interface DataDeletionResponse {
   deleted: boolean;
   mode: 'student' | 'requested';
 }
+
+export interface ClassPauseRequest {
+  paused: boolean;
+  message?: string;
+}
+
+export interface ClassPauseResponse {
+  paused: boolean;
+}
+
+export interface StudentHintSendRequest {
+  sessionId: string;
+  text: string;
+}
+
+export interface StudentHintSendResponse {
+  saved: boolean;
+}

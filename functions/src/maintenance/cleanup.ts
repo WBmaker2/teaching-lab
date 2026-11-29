@@ -37,11 +37,30 @@ export const cleanupOldSessions = onSchedule(
       if (snap.size < 200) break;
     }
 
+    // 탭을 닫아 projectorEnd를 호출하지 못한 시범 세션도 6시간 뒤 정리한다.
+    let deletedProjectors = 0;
+    const projectorCutoff = Timestamp.fromMillis(Date.now() - 6 * 60 * 60 * 1000);
+    for (let round = 0; round < 5; round += 1) {
+      const snap = await db
+        .collection('teachingSessions')
+        .where('projector', '==', true)
+        .where('startedAt', '<', projectorCutoff)
+        .limit(200)
+        .get();
+      if (snap.empty) break;
+      for (const doc of snap.docs) {
+        await deleteSessionData(doc.id);
+        deletedProjectors += 1;
+      }
+      if (snap.size < 200) break;
+    }
+
     console.log(
       JSON.stringify({
         severity: 'INFO',
         fn: 'cleanupOldSessions',
         deleted,
+        deletedProjectors,
         retentionDays: days,
         cutoff: cutoff.toDate().toISOString(),
       }),

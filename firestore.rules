@@ -88,6 +88,39 @@ service cloud.firestore {
         allow read: if isTeacher() && noteSession().classroomId == myClassroom();
         allow write: if false;
       }
+
+      match /hints/{hintId} {
+        function hintSession() {
+          return get(/databases/$(database)/documents/teachingSessions/$(sessionId)).data;
+        }
+        allow read: if signedIn() && (
+          hintSession().studentUid == request.auth.uid
+          || (isTeacher() && hintSession().classroomId == myClassroom())
+          || isAdmin()
+        );
+        allow write: if false;
+      }
+    }
+
+    // 하니의 노트북·개념 지도: 학생 본인 또는 같은 학급 교사만 읽는다.
+    match /studentNotebooks/{uid} {
+      allow read: if signedIn() && (
+        request.auth.uid == uid
+        || (isTeacher() && resource.data.classroomId == myClassroom())
+        || isAdmin()
+      );
+      allow write: if false;
+    }
+
+    // 이어하기 코드 해시는 callable 전용이다.
+    match /rejoinCodeHashes/{hash} {
+      allow read, write: if false;
+    }
+
+    // 학급 전체 일시정지 상태는 같은 학급 구성원만 읽는다.
+    match /classroomLive/{classroomId} {
+      allow read: if sameClassroom(classroomId) || isAdmin();
+      allow write: if false;
     }
 
     // 문제 은행: 교사 전용.
