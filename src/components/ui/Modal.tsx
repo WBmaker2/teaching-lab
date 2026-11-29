@@ -27,6 +27,31 @@ export function Modal({
   }, [open]);
 
   useEffect(() => {
+    if (!open) return;
+    const body = document.body;
+    const previousOverflow = body.style.overflow;
+    const previousPadding = body.style.paddingRight;
+    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    body.style.overflow = 'hidden';
+    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
+    return () => {
+      body.style.overflow = previousOverflow;
+      body.style.paddingRight = previousPadding;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog || !open) return;
+    const resetDialogScroll = () => {
+      if (dialog.scrollTop !== 0) dialog.scrollTop = 0;
+    };
+    dialog.addEventListener('scroll', resetDialogScroll);
+    resetDialogScroll();
+    return () => dialog.removeEventListener('scroll', resetDialogScroll);
+  }, [open]);
+
+  useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     const handleCancel = (event: Event) => {

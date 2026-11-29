@@ -102,10 +102,14 @@ export function QuestionPreviewModal({
                 <div className="quiz-options" role="radiogroup" aria-label={`${index + 1}번 문제 선택지`}>
                   {question.options.map((option, optionIndex) => {
                     const selected = picked === option;
+                    const select = () =>
+                      setAnswers((previous) => ({ ...previous, [question.id]: option }));
                     return (
                       <label
                         key={`${option}-${optionIndex}`}
                         className={`quiz-option quiz-option--input${selected ? ' is-picked' : ''}`}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={select}
                       >
                         <input
                           type="radio"
@@ -114,9 +118,7 @@ export function QuestionPreviewModal({
                           value={option}
                           checked={selected}
                           disabled={submitted}
-                          onChange={() =>
-                            setAnswers((previous) => ({ ...previous, [question.id]: option }))
-                          }
+                          onChange={select}
                         />
                         <span className="quiz-option__letter" aria-hidden="true">
                           {String.fromCharCode(65 + optionIndex)}

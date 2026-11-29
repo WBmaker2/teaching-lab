@@ -3750,3 +3750,25 @@ svg {
 .modal--wide {
   max-width: 760px;
 }
+
+/* 모달이 화면 높이를 넘지 않게 하고, 내용만 내부 스크롤한다. */
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  overflow: clip;
+}
+
+.modal__head,
+.modal__foot {
+  flex: 0 0 auto;
+}
+
+.modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+}
