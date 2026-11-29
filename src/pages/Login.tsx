@@ -43,8 +43,13 @@ export function Login() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    if (!loading && profile && (profile.role === 'teacher' || profile.role === 'admin')) {
-      navigate(from || '/teacher', { replace: true });
+    if (
+      !loading &&
+      profile &&
+      (profile.role === 'teacher' || profile.role === 'admin') &&
+      profile.active !== false
+    ) {
+      navigate(from || (profile.role === 'admin' ? '/teacher/admin' : '/teacher'), { replace: true });
     }
   }, [loading, profile, navigate, from]);
 
@@ -56,9 +61,11 @@ export function Login() {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       await signInWithPopup(auth, provider);
-      await api.teacherSignIn({});
+      const result = await api.teacherSignIn({});
       await refreshProfile();
-      navigate(from || '/teacher', { replace: true });
+      navigate(from || (result.profile.role === 'admin' ? '/teacher/admin' : '/teacher'), {
+        replace: true,
+      });
     } catch (caught) {
       const code = (caught as { code?: string })?.code;
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
@@ -119,6 +126,13 @@ export function Login() {
                 <div style={{ marginBottom: 14 }}>
                   <Alert variant="sun">
                     로그인은 됐지만 교사 프로필이 없어요. 승인 목록을 확인하거나 학생으로 입장해 주세요.
+                  </Alert>
+                </div>
+              )}
+              {!loading && profile && profile.active === false && (
+                <div style={{ marginBottom: 14 }}>
+                  <Alert variant="sun">
+                    이용이 중지된 계정이에요. 관리자에게 다시 허용을 요청해 주세요.
                   </Alert>
                 </div>
               )}

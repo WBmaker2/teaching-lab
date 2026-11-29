@@ -48,7 +48,7 @@ export function RequireStudent({ children }: { children: ReactNode }) {
 }
 
 export function RequireTeacher({ children }: { children: ReactNode }) {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, signOutUser } = useAuth();
   const location = useLocation();
   const probing = useProfileProbe(Boolean(user && !profile && !loading));
 
@@ -56,5 +56,19 @@ export function RequireTeacher({ children }: { children: ReactNode }) {
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   if (!profile) return <Navigate to="/login" replace />;
   if (profile.role === 'student') return <Navigate to="/student" replace />;
+  if (profile.active === false) {
+    return (
+      <div className="center-screen">
+        <div className="stack" style={{ maxWidth: 460, textAlign: 'center', alignItems: 'center' }}>
+          <HaniAvatar mood="stuck" size="lg" decorative />
+          <h1>선생님 이용이 중지되었어요</h1>
+          <p className="muted">관리자에게 다시 허용을 요청해 주세요. 기존 학급과 수업 기록은 그대로 남아 있어요.</p>
+          <button type="button" className="btn btn--primary" onClick={() => void signOutUser()}>
+            로그아웃
+          </button>
+        </div>
+      </div>
+    );
+  }
   return <>{children}</>;
 }

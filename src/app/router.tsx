@@ -17,6 +17,7 @@ import { Projector } from '../pages/teacher/Projector';
 import { SessionReport } from '../pages/teacher/SessionReport';
 import { FactoryHome } from '../pages/teacher/FactoryHome';
 import { FactoryEditor } from '../pages/teacher/FactoryEditor';
+import { Admin } from '../pages/teacher/Admin';
 import { NotFound } from '../pages/NotFound';
 import { RequireStudent, RequireTeacher } from '../components/routing/Guards';
 
@@ -127,6 +128,14 @@ export const router = createBrowserRouter([
     element: (
       <RequireTeacher>
         <FactoryEditor />
+      </RequireTeacher>
+    ),
+  },
+  {
+    path: '/teacher/admin',
+    element: (
+      <RequireTeacher>
+        <Admin />
       </RequireTeacher>
     ),
   },

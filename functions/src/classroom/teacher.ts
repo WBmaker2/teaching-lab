@@ -2,6 +2,7 @@ import { onCall } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../shared/firebase';
 import { appError, newRequestId } from '../shared/errors';
+import { isAdminEmail } from '../shared/auth';
 import { logEvent } from '../shared/logger';
 import { BASE_OPTIONS } from '../shared/options';
 import { failCallable } from '../shared/callable';
@@ -38,11 +39,7 @@ export const teacherSignIn = onCall(
         throw appError('FORBIDDEN', '이메일 인증이 확인된 계정만 사용할 수 있어요.', requestId);
       }
 
-      const adminEmails = (process.env.ADMIN_EMAILS ?? '')
-        .split(',')
-        .map((item) => item.trim().toLowerCase())
-        .filter(Boolean);
-      const isAdmin = adminEmails.includes(email);
+      const isAdmin = isAdminEmail(email);
 
       if (!isAdmin) {
         const allow = await db.doc(`teacherAllowlist/${email}`).get();
@@ -68,6 +65,7 @@ export const teacherSignIn = onCall(
         label: displayName,
         classroomId,
         classroomName,
+        active: true,
         updatedAt: FieldValue.serverTimestamp(),
       };
       await db.doc(`users/${uid}`).set(profile, { merge: true });

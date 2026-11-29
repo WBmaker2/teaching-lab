@@ -7,6 +7,8 @@ export interface AppProfile {
   email?: string;
   displayName?: string;
   preview?: boolean;
+  /** 관리자가 이용을 중지하면 false. 없으면 true로 본다. */
+  active?: boolean;
 }
 
 export type LoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -21,6 +23,7 @@ export function profileFromData(uid: string, data: Record<string, unknown>): App
     email: typeof data.email === 'string' ? data.email : undefined,
     displayName: typeof data.displayName === 'string' ? data.displayName : undefined,
     preview: data.preview === true,
+    active: data.active !== false,
   };
 }
 

@@ -3679,3 +3679,70 @@ svg {
   font-weight: 700;
   pointer-events: none;
 }
+
+/* 마스터 관리자 페이지 */
+.admin-add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.admin-teacher-list {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-teacher {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+}
+
+.admin-teacher--master {
+  border-color: var(--sun);
+  background: var(--sun-wash);
+}
+
+.admin-teacher__main {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.admin-teacher__email {
+  overflow-wrap: anywhere;
+}
+
+.admin-teacher__meta {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.admin-teacher__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-teacher__actions .btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .admin-add-form {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-teacher__actions {
+    width: 100%;
+  }
+}

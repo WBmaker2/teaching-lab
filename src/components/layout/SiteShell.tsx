@@ -110,6 +110,14 @@ export function SiteHeader({ mode }: { mode: 'landing' | 'student' | 'teacher' }
                 >
                   문제 제작소
                 </NavLink>
+                {profile?.role === 'admin' && (
+                  <NavLink
+                    className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`}
+                    to="/teacher/admin"
+                  >
+                    관리
+                  </NavLink>
+                )}
                 <NavLink
                   className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`}
                   to="/teacher/settings"

@@ -2,6 +2,12 @@ import { joinClass } from './classroom/join';
 import { rejoinWithCode } from './classroom/rejoin';
 import { teacherSignIn } from './classroom/teacher';
 import { classroomCreate } from './classroom/create';
+import {
+  adminAddTeacher,
+  adminListTeachers,
+  adminRemoveTeacher,
+  adminSetTeacherActive,
+} from './admin/teachers';
 import { teachingStart } from './teaching/start';
 import { projectorEnd, projectorStart } from './teaching/projector';
 import { sendStudentHint, setClassPause } from './teaching/orchestration';
@@ -45,6 +51,10 @@ export {
   rejoinWithCode,
   teacherSignIn,
   classroomCreate,
+  adminListTeachers,
+  adminAddTeacher,
+  adminSetTeacherActive,
+  adminRemoveTeacher,
   teachingStart,
   projectorStart,
   projectorEnd,

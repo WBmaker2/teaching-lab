@@ -82,6 +82,15 @@ import type {
   FactoryToScenarioRequest,
   FactoryToScenarioResponse,
 } from '../../shared/contracts/factory';
+import type {
+  AdminAddTeacherRequest,
+  AdminAddTeacherResponse,
+  AdminListTeachersResponse,
+  AdminRemoveTeacherRequest,
+  AdminRemoveTeacherResponse,
+  AdminSetTeacherActiveRequest,
+  AdminSetTeacherActiveResponse,
+} from '../../shared/contracts/admin';
 
 async function call<Request, Response>(name: string, data: Request, timeout: number): Promise<Response> {
   await ensureAppCheckToken();
@@ -171,4 +180,12 @@ export const api = {
     call<FactoryReviewRequest, FactoryReviewResponse>('factoryReview', data, 20_000),
   factoryToScenario: (data: FactoryToScenarioRequest) =>
     call<FactoryToScenarioRequest, FactoryToScenarioResponse>('factoryToScenario', data, 20_000),
+  adminListTeachers: () =>
+    call<Record<string, never>, AdminListTeachersResponse>('adminListTeachers', {}, 20_000),
+  adminAddTeacher: (data: AdminAddTeacherRequest) =>
+    call<AdminAddTeacherRequest, AdminAddTeacherResponse>('adminAddTeacher', data, 15_000),
+  adminSetTeacherActive: (data: AdminSetTeacherActiveRequest) =>
+    call<AdminSetTeacherActiveRequest, AdminSetTeacherActiveResponse>('adminSetTeacherActive', data, 15_000),
+  adminRemoveTeacher: (data: AdminRemoveTeacherRequest) =>
+    call<AdminRemoveTeacherRequest, AdminRemoveTeacherResponse>('adminRemoveTeacher', data, 15_000),
 };

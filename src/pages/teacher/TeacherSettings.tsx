@@ -114,6 +114,16 @@ export function TeacherSettings() {
                   <span className="settings-row__label">학생 수</span>
                   <span className="settings-row__value">{memberCount ?? '—'}</span>
                 </div>
+                {profile?.role === 'admin' && (
+                  <div className="settings-row">
+                    <span className="settings-row__label">마스터 관리</span>
+                    <span className="settings-row__value">
+                      <Link to="/teacher/admin" className="link-button">
+                        선생님 계정 관리
+                      </Link>
+                    </span>
+                  </div>
+                )}
               </div>
             </PaperCard>
 
