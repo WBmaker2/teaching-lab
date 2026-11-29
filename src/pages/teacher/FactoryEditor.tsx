@@ -443,74 +443,107 @@ export function FactoryEditor() {
                       onChange={(event) => setCount(Number(event.target.value) || 3)}
                     />
                   </div>
-                  <div className="field">
-                    <label>유형 합계</label>
-                    <div className="row" style={{ gap: 6 }}>
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        max={20}
-                        value={mix.choice}
-                        onChange={(event) => setMix({ ...mix, choice: Number(event.target.value) || 0 })}
-                        aria-label="4지선다 수"
-                      />
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        max={20}
-                        value={mix.ox}
-                        onChange={(event) => setMix({ ...mix, ox: Number(event.target.value) || 0 })}
-                        aria-label="O/X 수"
-                      />
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        max={20}
-                        value={mix.short}
-                        onChange={(event) => setMix({ ...mix, short: Number(event.target.value) || 0 })}
-                        aria-label="단답형 수"
-                      />
+                  <div className="field" role="group" aria-label="유형 합계">
+                    <span className="field-title">유형 합계</span>
+                    <div className="sum-list">
+                      <div className="sum-row">
+                        <label htmlFor="factory-mix-choice">4지선다</label>
+                        <input
+                          id="factory-mix-choice"
+                          className="input"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={20}
+                          value={mix.choice}
+                          onChange={(event) => setMix({ ...mix, choice: Number(event.target.value) || 0 })}
+                          aria-label="4지선다 수"
+                        />
+                      </div>
+                      <div className="sum-row">
+                        <label htmlFor="factory-mix-ox">O/X 퀴즈</label>
+                        <input
+                          id="factory-mix-ox"
+                          className="input"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={20}
+                          value={mix.ox}
+                          onChange={(event) => setMix({ ...mix, ox: Number(event.target.value) || 0 })}
+                          aria-label="O/X 퀴즈 수"
+                        />
+                      </div>
+                      <div className="sum-row">
+                        <label htmlFor="factory-mix-short">단답형</label>
+                        <input
+                          id="factory-mix-short"
+                          className="input"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={20}
+                          value={mix.short}
+                          onChange={(event) => setMix({ ...mix, short: Number(event.target.value) || 0 })}
+                          aria-label="단답형 수"
+                        />
+                      </div>
                     </div>
                     <span className={`field__hint${mixSum !== count ? ' text-danger' : ''}`}>
-                      4지선다 {mix.choice} · O/X {mix.ox} · 단답형 {mix.short} / 합계 {mixSum}
+                      합계 {mixSum}{mixSum !== count ? ` · 문항 수 ${count}와 맞춰 주세요` : ' · 문항 수와 같아요'}
                     </span>
                   </div>
-                  <div className="field">
-                    <label>난이도 합계</label>
-                    <div className="row" style={{ gap: 6 }}>
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        max={20}
-                        value={difficulty.basic}
-                        onChange={(event) => setDifficulty({ ...difficulty, basic: Number(event.target.value) || 0 })}
-                        aria-label="기초 난이도 수"
-                      />
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        max={20}
-                        value={difficulty.normal}
-                        onChange={(event) => setDifficulty({ ...difficulty, normal: Number(event.target.value) || 0 })}
-                        aria-label="기본 난이도 수"
-                      />
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        max={20}
-                        value={difficulty.advanced}
-                        onChange={(event) => setDifficulty({ ...difficulty, advanced: Number(event.target.value) || 0 })}
-                        aria-label="심화 난이도 수"
-                      />
+                  <div className="field" role="group" aria-label="난이도 합계">
+                    <span className="field-title">난이도 합계</span>
+                    <div className="sum-list">
+                      <div className="sum-row">
+                        <label htmlFor="factory-difficulty-basic">기초</label>
+                        <input
+                          id="factory-difficulty-basic"
+                          className="input"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={20}
+                          value={difficulty.basic}
+                          onChange={(event) => setDifficulty({ ...difficulty, basic: Number(event.target.value) || 0 })}
+                          aria-label="기초 난이도 수"
+                        />
+                      </div>
+                      <div className="sum-row">
+                        <label htmlFor="factory-difficulty-normal">기본</label>
+                        <input
+                          id="factory-difficulty-normal"
+                          className="input"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={20}
+                          value={difficulty.normal}
+                          onChange={(event) => setDifficulty({ ...difficulty, normal: Number(event.target.value) || 0 })}
+                          aria-label="기본 난이도 수"
+                        />
+                      </div>
+                      <div className="sum-row">
+                        <label htmlFor="factory-difficulty-advanced">심화</label>
+                        <input
+                          id="factory-difficulty-advanced"
+                          className="input"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={20}
+                          value={difficulty.advanced}
+                          onChange={(event) => setDifficulty({ ...difficulty, advanced: Number(event.target.value) || 0 })}
+                          aria-label="심화 난이도 수"
+                        />
+                      </div>
                     </div>
                     <span className={`field__hint${difficultySum !== count ? ' text-danger' : ''}`}>
-                      기초 {difficulty.basic} · 기본 {difficulty.normal} · 심화 {difficulty.advanced} / 합계 {difficultySum}
+                      합계 {difficultySum}
+                      {difficultySum !== count
+                        ? ` · 문항 수 ${count}와 맞춰 주세요`
+                        : ' · 문항 수와 같아요'}
                     </span>
                   </div>
                   <div className="field" style={{ gridColumn: '1 / -1' }}>

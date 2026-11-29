@@ -3614,3 +3614,39 @@ svg {
     padding-right: 16px;
   }
 }
+
+/* 문제 제작소: 유형·난이도 합계 입력 */
+.field-title {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.sum-list {
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+}
+
+.sum-row {
+  display: grid;
+  grid-template-columns: 84px 96px;
+  align-items: center;
+  gap: 10px;
+}
+
+.sum-row > label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sum-row .input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
