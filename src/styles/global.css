@@ -3288,3 +3288,66 @@ svg {
 .report-section[id='challenge'] {
   scroll-margin-top: 96px;
 }
+
+/* 문제 제작소: 이미지 여러 장 미리보기 */
+.image-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.image-preview-item {
+  position: relative;
+  margin: 0;
+  padding: 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+}
+
+.image-preview-item img {
+  display: block;
+  width: 100%;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.image-preview-item figcaption {
+  margin-top: 4px;
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-preview-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.image-preview-remove:hover,
+.image-preview-remove:focus-visible {
+  background: var(--coral-wash);
+  outline: none;
+}
+
+.image-preview-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

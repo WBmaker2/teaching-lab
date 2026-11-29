@@ -21,6 +21,17 @@ type BankWithId = QuestionBank & { id: string };
 const EXAMPLE_TEXT =
   '분수는 전체를 똑같이 나눈 것 중 몇 조각을 나타내는 수입니다. 같은 크기의 피자를 8조각으로 나누면 한 조각은 작아지고, 4조각으로 나누면 한 조각은 커집니다. 그래서 분모가 클수록 한 조각은 작아집니다. 1/8은 8조각 중 1조각이고, 1/4은 4조각 중 1조각이므로 1/4이 1/8보다 큽니다.';
 
+const MAX_IMAGES = 5;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
+function isPdfFile(file: File): boolean {
+  return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+}
+
+function isImageFile(file: File): boolean {
+  return file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|avif|bmp|heic)$/i.test(file.name);
+}
+
 export function FactoryHome() {
   const { profile } = useAuth();
   const navigate = useNavigate();
@@ -34,14 +45,16 @@ export function FactoryHome() {
   const [subject, setSubject] = useState<Subject>('수학');
   const [standards, setStandards] = useState('');
   const [sourceType, setSourceType] = useState<'text' | 'image' | 'pdf'>('text');
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState('');
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [pdfPreview, setPdfPreview] = useState('');
   const [imageBusy, setImageBusy] = useState(false);
   const [imageProgress, setImageProgress] = useState('');
   const [pdfPages, setPdfPages] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState('');
-  const previewUrlRef = useRef('');
+  const previewUrlsRef = useRef<string[]>([]);
 
   useEffect(() => {
     if (!profile?.classroomId) {
@@ -98,40 +111,62 @@ export function FactoryHome() {
     }
   }
 
-  const setPreview = useCallback((url: string) => {
-    if (previewUrlRef.current.startsWith('blob:')) URL.revokeObjectURL(previewUrlRef.current);
-    previewUrlRef.current = url.startsWith('blob:') ? url : '';
-    setImagePreview(url);
+  const clearPreviewUrls = useCallback(() => {
+    for (const url of previewUrlsRef.current) URL.revokeObjectURL(url);
+    previewUrlsRef.current = [];
+    setImagePreviews([]);
   }, []);
 
-  const acceptFile = useCallback(
-    async (file: File) => {
+  const clearFileSelection = useCallback(() => {
+    clearPreviewUrls();
+    setImageFiles([]);
+    setPdfFile(null);
+    setPdfPreview('');
+    setPdfPages(null);
+  }, [clearPreviewUrls]);
+
+  const acceptFiles = useCallback(
+    async (files: File[]) => {
       setError('');
       setNotice('');
       setImageProgress('');
-      if (file.size > 20 * 1024 * 1024) {
-        setError('파일은 20MB 이하만 올릴 수 있어요.');
+
+      const supported = files.filter((file) => isPdfFile(file) || isImageFile(file));
+      if (supported.length === 0) {
+        setError('JPG·PNG·WEBP 이미지나 PDF만 올릴 수 있어요.');
+        return;
+      }
+      if (supported.length !== files.length) {
+        setError('지원하지 않는 파일이 섞여 있어요. JPG·PNG·WEBP 이미지나 PDF만 넣어 주세요.');
         return;
       }
 
-      const baseName = file.name.replace(/\.[^.]+$/, '').trim();
-      const suggestedTitle = /^(image|screenshot|스크린샷|화면 ?캡처|untitled)$/i.test(baseName)
-        ? '교과서 캡처'
-        : baseName.slice(0, 60);
-      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-      const isImage =
-        file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|avif|bmp|heic)$/i.test(file.name);
-
-      if (isPdf) {
+      const pdfs = supported.filter(isPdfFile);
+      if (pdfs.length > 0) {
+        if (supported.length > 1) {
+          setError('PDF는 한 파일만 넣을 수 있어요. 이미지 여러 장과 섞어서도 넣을 수 없어요.');
+          return;
+        }
+        const file = pdfs[0];
+        if (file.size > MAX_FILE_BYTES) {
+          setError('파일은 20MB 이하만 올릴 수 있어요.');
+          return;
+        }
         setImageBusy(true);
         setImageProgress('PDF를 여는 중');
         try {
           const info = await inspectPdf(file);
-          setImageFile(file);
-          setPreview(info.previewDataUrl);
+          clearPreviewUrls();
+          setImageFiles([]);
+          setPdfFile(file);
+          setPdfPreview(info.previewDataUrl);
           setPdfPages(info.pageCount);
           setSourceType('pdf');
-          if (suggestedTitle) setTitle((previous) => (previous.trim() ? previous : suggestedTitle));
+          const baseName = file.name.replace(/\.[^.]+$/, '').trim();
+          const suggested = /^(image|screenshot|스크린샷|화면 ?캡처|untitled)$/i.test(baseName)
+            ? '교과서 캡처'
+            : baseName.slice(0, 60);
+          if (suggested) setTitle((previous) => (previous.trim() ? previous : suggested));
         } catch {
           setError('PDF를 읽지 못했어요. 화면을 캡처해 붙여넣거나 파일을 다시 확인해 주세요.');
         } finally {
@@ -141,54 +176,85 @@ export function FactoryHome() {
         return;
       }
 
-      if (!isImage) {
-        setError('JPG·PNG·WEBP 이미지나 PDF만 올릴 수 있어요.');
+      if (supported.length > MAX_IMAGES) {
+        setError(`이미지는 한 번에 최대 ${MAX_IMAGES}장까지 넣을 수 있어요.`);
+        return;
+      }
+      const tooLarge = supported.find((file) => file.size > MAX_FILE_BYTES);
+      if (tooLarge) {
+        setError(`"${tooLarge.name}" 파일이 20MB를 넘어요.`);
         return;
       }
 
-      setImageFile(file);
-      setPreview(URL.createObjectURL(file));
+      clearPreviewUrls();
+      const previews = supported.map((file) => URL.createObjectURL(file));
+      previewUrlsRef.current = previews;
+      setImagePreviews(previews);
+      setImageFiles(supported);
+      setPdfFile(null);
+      setPdfPreview('');
       setPdfPages(null);
       setSourceType('image');
-      if (suggestedTitle) setTitle((previous) => (previous.trim() ? previous : suggestedTitle));
+
+      const first = supported[0];
+      const baseName = first.name.replace(/\.[^.]+$/, '').trim();
+      const generic = /^(image|screenshot|스크린샷|화면 ?캡처|untitled)$/i.test(baseName);
+      const suggested = generic
+        ? supported.length > 1
+          ? `교과서 사진 ${supported.length}장`
+          : '교과서 캡처'
+        : supported.length > 1
+          ? `${baseName} 외 ${supported.length - 1}장`.slice(0, 60)
+          : baseName.slice(0, 60);
+      if (suggested) setTitle((previous) => (previous.trim() ? previous : suggested));
     },
-    [setPreview],
+    [clearPreviewUrls],
   );
 
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
-      const files = Array.from(event.clipboardData?.files ?? []);
-      const file = files.find(
-        (item) => item.type.startsWith('image/') || item.type === 'application/pdf',
+      const files = Array.from(event.clipboardData?.files ?? []).filter(
+        (file) => isImageFile(file) || isPdfFile(file),
       );
-      if (!file) return;
+      if (files.length === 0) return;
       event.preventDefault();
-      void acceptFile(file);
+      void acceptFiles(files);
     }
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
-  }, [acceptFile]);
+  }, [acceptFiles]);
 
   useEffect(
     () => () => {
-      if (previewUrlRef.current.startsWith('blob:')) URL.revokeObjectURL(previewUrlRef.current);
+      for (const url of previewUrlsRef.current) URL.revokeObjectURL(url);
     },
     [],
   );
 
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
     event.target.value = '';
-    if (!file) return;
-    void acceptFile(file);
+    if (files.length === 0) return;
+    void acceptFiles(files);
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
-    const file = event.dataTransfer.files?.[0];
-    if (!file) return;
+    const files = Array.from(event.dataTransfer.files ?? []);
+    if (files.length === 0) return;
     event.preventDefault();
     setDragging(false);
-    void acceptFile(file);
+    void acceptFiles(files);
+  }
+
+  function removeImage(index: number) {
+    const url = imagePreviews[index];
+    if (url) URL.revokeObjectURL(url);
+    const nextFiles = imageFiles.filter((_, itemIndex) => itemIndex !== index);
+    const nextPreviews = imagePreviews.filter((_, itemIndex) => itemIndex !== index);
+    previewUrlsRef.current = nextPreviews;
+    setImageFiles(nextFiles);
+    setImagePreviews(nextPreviews);
+    if (nextFiles.length === 0) setSourceType('text');
   }
 
   async function readPdf(file: File) {
@@ -198,8 +264,10 @@ export function FactoryHome() {
     let combined = '';
     let truncated = false;
     let failedPages = 0;
+    let processedPages = 0;
     let lastError: unknown = null;
     for (let index = 0; index < rendered.pages.length; index += 1) {
+      processedPages = index + 1;
       setImageProgress(`PDF ${index + 1}/${rendered.pages.length}쪽 읽는 중`);
       try {
         const result = await api.factoryExtract({ imageDataUrl: rendered.pages[index].dataUrl });
@@ -219,8 +287,9 @@ export function FactoryHome() {
     const skipped = rendered.pageCount > rendered.pages.length;
     setNotice(
       [
-        `PDF ${rendered.pages.length - failedPages}쪽에서 ${Math.min(combined.length, 20000).toLocaleString()}자를 읽었어요.`,
+        `PDF ${processedPages - failedPages}쪽에서 ${Math.min(combined.length, 20000).toLocaleString()}자를 읽었어요.`,
         skipped ? `앞 ${rendered.pages.length}쪽만 읽었으니 나머지는 직접 붙여넣어 주세요.` : '',
+        truncated && processedPages < rendered.pages.length ? `앞 ${processedPages}쪽만 읽었어요.` : '',
         failedPages > 0 ? `${failedPages}쪽은 읽지 못했어요.` : '',
         truncated ? '20,000자까지만 넣었어요.' : '',
         '아래 지문을 확인·수정한 뒤 문제를 만들어 주세요.',
@@ -230,24 +299,55 @@ export function FactoryHome() {
     );
   }
 
+  async function readImages(files: File[]) {
+    let combined = '';
+    let truncated = false;
+    let failed = 0;
+    let processed = 0;
+    let lastError: unknown = null;
+    for (let index = 0; index < files.length; index += 1) {
+      processed = index + 1;
+      setImageProgress(`${index + 1}/${files.length}장 읽는 중`);
+      try {
+        const compressed = await compressImage(files[index]);
+        const result = await api.factoryExtract({ imageDataUrl: compressed.dataUrl });
+        combined += `${combined ? '\n\n' : ''}[${index + 1}장]\n${result.text}`;
+      } catch (error) {
+        failed += 1;
+        lastError = error;
+      }
+      if (combined.length >= 20000) {
+        truncated = true;
+        break;
+      }
+    }
+    if (!combined.trim()) throw lastError ?? new Error('IMAGE_DECODE');
+    setSourceText(combined.slice(0, 20000));
+    setSourceType('image');
+    setNotice(
+      [
+        `이미지 ${processed - failed}장에서 ${Math.min(combined.length, 20000).toLocaleString()}자를 읽었어요.`,
+        failed > 0 ? `${failed}장은 읽지 못했어요.` : '',
+        truncated && processed < files.length ? `앞 ${processed}장만 읽었어요.` : '',
+        truncated ? '20,000자까지만 넣었어요.' : '',
+        '아래 지문을 확인·수정한 뒤 문제를 만들어 주세요.',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+  }
+
   async function handleExtract() {
-    if (!imageFile) return;
+    if (!pdfFile && imageFiles.length === 0) return;
     setImageBusy(true);
     setError('');
     setNotice('');
     setImageProgress('');
     try {
-      const isPdfFile = imageFile.type === 'application/pdf' || /\.pdf$/i.test(imageFile.name);
-      if (isPdfFile) {
-        await readPdf(imageFile);
+      if (pdfFile) {
+        await readPdf(pdfFile);
       } else {
-        const compressed = await compressImage(imageFile);
-        const result = await api.factoryExtract({ imageDataUrl: compressed.dataUrl });
-        setSourceText(result.text);
-        setSourceType('image');
-        setNotice(
-          `이미지에서 ${result.text.length.toLocaleString()}자를 읽었어요. 아래 지문을 확인·수정한 뒤 문제를 만들어 주세요.`,
-        );
+        await readImages(imageFiles);
       }
     } catch (caught) {
       if (caught instanceof Error && caught.message === 'IMAGE_TYPE') {
@@ -320,7 +420,7 @@ export function FactoryHome() {
                   새 문제 은행
                 </h2>
                 <p className="tiny muted" style={{ marginBottom: 14 }}>
-                  텍스트를 붙여넣거나 교과서 사진·PDF에서 글자를 읽어 올 수 있어요. 원본은 저장하지 않습니다.
+                  텍스트를 붙여넣거나 교과서 사진 여러 장·PDF에서 글자를 읽어 올 수 있어요. 원본은 저장하지 않습니다.
                 </p>
                 <div className="stack">
                   {notice && (
@@ -378,7 +478,7 @@ export function FactoryHome() {
                       />
                     </div>
                     <div className="field" style={{ gridColumn: '1 / -1' }}>
-                      <label htmlFor="bank-image">교과서 사진·PDF (선택)</label>
+                      <label htmlFor="bank-image">교과서 사진 여러 장·PDF (선택)</label>
                       <div className={`image-dropzone${dragging ? ' is-dragging' : ''}`}>
                         <div className="image-input-row">
                           <input
@@ -386,6 +486,7 @@ export function FactoryHome() {
                             className="input"
                             type="file"
                             accept="image/*,application/pdf"
+                            multiple
                             onChange={handleImageChange}
                             disabled={imageBusy || creating}
                             aria-describedby="bank-image-help"
@@ -394,30 +495,68 @@ export function FactoryHome() {
                             type="button"
                             className="btn btn--sm"
                             onClick={handleExtract}
-                            disabled={!imageFile || imageBusy || creating}
+                            disabled={(!pdfFile && imageFiles.length === 0) || imageBusy || creating}
                           >
-                            {imageBusy ? imageProgress || '지문 읽는 중' : '지문 읽기'}
+                            {imageBusy
+                              ? imageProgress || '지문 읽는 중'
+                              : pdfFile
+                                ? 'PDF 지문 읽기'
+                                : imageFiles.length > 1
+                                  ? `이미지 ${imageFiles.length}장 읽기`
+                                  : '지문 읽기'}
                           </button>
                         </div>
                         <p className="image-dropzone__hint">
-                          이 카드에 파일을 끌어다 놓거나, 화면을 캡처한 뒤 <kbd>Ctrl</kbd>+<kbd>V</kbd>(맥은 <kbd>⌘</kbd>+<kbd>V</kbd>)로 붙여넣어도 돼요.
+                          이 카드에 파일을 끌어다 놓거나, 화면을 캡처한 뒤 <kbd>Ctrl</kbd>+<kbd>V</kbd>(맥은 <kbd>⌘</kbd>+<kbd>V</kbd>)로 붙여넣어도 돼요. 이미지는 여러 장을 한 번에 넣을 수 있어요.
                         </p>
-                        {imagePreview && (
+                        {imageBusy && imageProgress && (
+                          <span className="sr-only" role="status">
+                            {imageProgress}
+                          </span>
+                        )}
+                        {imageFiles.length > 0 && (
+                          <>
+                            <div className="image-preview-grid">
+                              {imageFiles.map((file, index) => (
+                                <figure className="image-preview-item" key={`${file.name}-${index}`}>
+                                  <img
+                                    src={imagePreviews[index]}
+                                    alt={`${index + 1}번째 교과서 사진 미리보기`}
+                                  />
+                                  <figcaption title={file.name}>
+                                    {index + 1}. {file.name}
+                                  </figcaption>
+                                  <button
+                                    type="button"
+                                    className="image-preview-remove"
+                                    aria-label={`${file.name} 빼기`}
+                                    title="이 사진 빼기"
+                                    disabled={imageBusy || creating}
+                                    onClick={() => removeImage(index)}
+                                  >
+                                    ×
+                                  </button>
+                                </figure>
+                              ))}
+                            </div>
+                            <p className="tiny muted" style={{ marginTop: 8 }}>
+                              {imageFiles.length}/{MAX_IMAGES}장 · 위에서부터 순서대로 읽어요.
+                            </p>
+                          </>
+                        )}
+                        {pdfFile && pdfPreview && (
                           <div className="image-preview-wrap">
-                            <img
-                              className="image-preview"
-                              src={imagePreview}
-                              alt={sourceType === 'pdf' ? 'PDF 첫 쪽 미리보기' : '선택한 교과서 사진 미리보기'}
-                            />
+                            <img className="image-preview" src={pdfPreview} alt="PDF 첫 쪽 미리보기" />
                             <div className="tiny muted">
-                              {imageFile?.name}
+                              {pdfFile.name}
                               {pdfPages ? ` · PDF ${pdfPages}쪽` : ''}
                             </div>
                           </div>
                         )}
                       </div>
                       <span className="field__hint" id="bank-image-help">
-                        JPG·PNG·WEBP·PDF, 20MB 이하. PDF는 최대 5쪽까지 읽고, 긴 변 1,600px로 압축해 읽어요. 원본은 저장하지 않아요.
+                        JPG·PNG·WEBP 이미지는 최대 {MAX_IMAGES}장, PDF는 1개(앞 5쪽)까지. 파일당 20MB 이하.
+                        이미지와 PDF를 섞을 수는 없어요. 긴 변 1,600px로 압축해 읽고 원본은 저장하지 않아요.
                       </span>
                     </div>
                     <div className="field" style={{ gridColumn: '1 / -1' }}>
@@ -431,9 +570,7 @@ export function FactoryHome() {
                             setSourceText(EXAMPLE_TEXT);
                             setStandards('[4수01-10]');
                             setSourceType('text');
-                            setImageFile(null);
-                            setPdfPages(null);
-                            setPreview('');
+                            clearFileSelection();
                             setNotice('');
                           }}
                         >
