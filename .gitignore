@@ -15,3 +15,6 @@ emulator.log
 .DS_Store
 *.tsbuildinfo
 vite.log
+test-results/
+playwright-report/
+blob-report/

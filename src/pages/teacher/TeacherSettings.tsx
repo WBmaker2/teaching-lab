@@ -7,7 +7,11 @@ import { Badge, PaperCard } from '../../components/ui/PaperCard';
 import { UpdateLogModal } from '../../components/ui/UpdateLogModal';
 import { useAuth } from '../../app/providers';
 import { db } from '../../lib/firebase';
+import { api } from '../../lib/functions';
+import { toAppError } from '../../lib/errors';
+import type { AiHealthResponse } from '../../../shared/contracts/teacher';
 import { ClassroomPanel } from '../../components/teacher/ClassroomPanel';
+import { UsagePanel } from '../../components/teacher/UsagePanel';
 
 export function TeacherSettings() {
   const { profile, user, signOutUser } = useAuth();
@@ -15,6 +19,9 @@ export function TeacherSettings() {
   const [logOpen, setLogOpen] = useState(false);
   const [classCode, setClassCode] = useState('');
   const [memberCount, setMemberCount] = useState<number | null>(null);
+  const [aiHealth, setAiHealth] = useState<AiHealthResponse | null>(null);
+  const [checkingAi, setCheckingAi] = useState(false);
+  const [aiHealthError, setAiHealthError] = useState('');
 
   useEffect(() => {
     if (!profile?.classroomId) return;
@@ -29,6 +36,19 @@ export function TeacherSettings() {
       active = false;
     };
   }, [profile?.classroomId]);
+
+  async function handleAiHealth() {
+    setCheckingAi(true);
+    setAiHealthError('');
+    try {
+      const result = await api.aiHealthCheck();
+      setAiHealth(result);
+    } catch (caught) {
+      setAiHealthError(toAppError(caught).message);
+    } finally {
+      setCheckingAi(false);
+    }
+  }
 
   async function handleSignOut() {
     await signOutUser();
@@ -45,7 +65,7 @@ export function TeacherSettings() {
               <Icon name="arrow-left" width={15} height={15} style={{ display: 'inline', verticalAlign: -2 }} /> 대시보드
             </Link>
             <Badge tone="muted" noDot>
-              Phase 4 · v0.12.2
+              Phase 4 · v0.13.0
             </Badge>
           </div>
 
@@ -59,6 +79,8 @@ export function TeacherSettings() {
 
           <div className="stack stack--lg">
             <ClassroomPanel />
+
+            <UsagePanel />
 
             <PaperCard>
               <h2 className="display" style={{ fontSize: '1.25rem', marginBottom: 8 }}>
@@ -114,7 +136,21 @@ export function TeacherSettings() {
               <div className="settings-list">
                 <div className="settings-row">
                   <span className="settings-row__label">버전</span>
-                  <span className="settings-row__value mono">0.12.2 (Phase 4)</span>
+                  <span className="settings-row__value mono">0.13.0 (Phase 4)</span>
+                </div>
+                <div className="settings-row">
+                  <span className="settings-row__label">AI 연결</span>
+                  <span className="settings-row__value">
+                    <button type="button" className="btn btn--sm" onClick={handleAiHealth} disabled={checkingAi}>
+                      {checkingAi ? '확인 중' : 'AI 상태 확인·웜업'}
+                    </button>
+                    {aiHealth && (
+                      <span className="tiny" style={{ marginLeft: 8, color: aiHealth.ok ? 'var(--success)' : 'var(--coral-deep)' }}>
+                        {aiHealth.mode} · {aiHealth.message}{aiHealth.ok ? ` (${aiHealth.latencyMs}ms)` : ''}
+                      </span>
+                    )}
+                    {aiHealthError && <span className="tiny" style={{ marginLeft: 8, color: 'var(--danger)' }}>{aiHealthError}</span>}
+                  </span>
                 </div>
                 <div className="settings-row">
                   <span className="settings-row__label">리전</span>

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  baselineFromSelfRating,
+  conceptAppliedQuizScoreOf,
   conceptScoreOf,
   correctAnswerLabel,
   gradeQuizAnswer,
+  groundedQuizScoreOf,
   isGroundedQuote,
   normalizeText,
   quizScoreOf,
@@ -113,6 +116,22 @@ describe('점수 계산', () => {
     expect(understandingAfterOf(100, 100, 100)).toBe(100);
     expect(understandingAfterOf(0, 0, 0)).toBe(0);
     expect(understandingAfterOf(50, 67, 80)).toBe(62);
+  });
+
+  it('근거 정답과 개념 적용 정답을 분리해 센다', () => {
+    const results = [
+      { grounded: true, correct: true },
+      { grounded: false, correct: true },
+      { grounded: false, correct: false },
+    ];
+    expect(groundedQuizScoreOf(results)).toBe(33);
+    expect(conceptAppliedQuizScoreOf(results)).toBe(33);
+  });
+
+  it('자기진단을 10·30·50점 baseline으로 바꾼다', () => {
+    expect(baselineFromSelfRating(1)).toBe(10);
+    expect(baselineFromSelfRating(2)).toBe(30);
+    expect(baselineFromSelfRating(3)).toBe(50);
   });
 
   it('정답 라벨을 사람이 읽을 수 있게 돌려준다', () => {

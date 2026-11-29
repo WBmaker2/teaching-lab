@@ -7,7 +7,7 @@ import type {
   TeachingEvaluation,
   TeachingScenario,
 } from '../../../shared/contracts/teaching';
-import { correctAnswerLabel } from '../../../shared/scoring';
+import { correctAnswerLabel, normalizeText } from '../../../shared/scoring';
 import { inspectStudentText } from '../shared/safety';
 
 function sentencesOf(text: string): string[] {
@@ -25,7 +25,7 @@ function longestSentence(texts: string[]): string {
 function sentenceWith(texts: string[], pattern: RegExp): string | null {
   for (const text of texts) {
     for (const sentence of sentencesOf(text)) {
-      if (pattern.test(sentence)) return sentence.slice(0, 120);
+      if (pattern.test(sentence)) return sentence.slice(0, 160);
     }
   }
   return null;
@@ -33,6 +33,10 @@ function sentenceWith(texts: string[], pattern: RegExp): string | null {
 
 function clip(text: string, max = 60): string {
   return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function mockHaniIntro(scenario: TeachingScenario): string {
@@ -48,8 +52,8 @@ export interface MockReplyInput {
 }
 
 /**
- * Phase 0 목 AI. 실제 모델 호출 없이도 대화 흐름·턴 제한·안전 가드레일을 검증한다.
- * 같은 입력이면 항상 같은 답을 돌려준다.
+ * 과목 중립 목 AI. 실제 모델 호출이 없거나 실패했을 때 수업 흐름만 유지한다.
+ * 특정 교과(분수·피자)에 의존하지 않고, 시나리오의 오개념 probes와 학생 발화만 사용한다.
  */
 export function mockHaniReply({ scenario, studentTexts, turnIndex }: MockReplyInput): HaniReplyPayload {
   const last = studentTexts.at(-1) ?? '';
@@ -118,7 +122,7 @@ export function mockHaniReply({ scenario, studentTexts, turnIndex }: MockReplyIn
     case 'example':
       message =
         turnIndex === 3
-          ? '피자 말고 다른 예를 들어서 설명해 줄 수 있어요? 그림을 그려 보면 이해가 될 것 같아요.'
+          ? '다른 예를 하나 들어서 설명해 줄 수 있어요? 그림이나 일상생활 예시도 좋아요.'
           : `제가 직접 예를 하나 말해 볼게요. ${probe}`;
       break;
     case 'counterexample':
@@ -127,7 +131,7 @@ export function mockHaniReply({ scenario, studentTexts, turnIndex }: MockReplyIn
     case 'reflect':
       message = quote
         ? `제가 이해한 게 맞는지 봐 주세요. ‘${quote}’라는 뜻이에요?`
-        : `제가 이해한 게 맞는지 봐 주세요. ${scenario.misconceptions[0]?.correction ?? '조각이 작아진다'}는 뜻이에요?`;
+        : `제가 이해한 게 맞는지 봐 주세요. ${scenario.misconceptions[0]?.correction ?? scenario.topic}라는 뜻이에요?`;
       break;
   }
 
@@ -148,15 +152,27 @@ export function mockHaniReply({ scenario, studentTexts, turnIndex }: MockReplyIn
 
 function levelForConcept(keywords: string[], texts: string[]): { level: 0 | 1 | 2; evidence: string } {
   const joined = texts.join(' ');
-  const matched = keywords.filter((keyword) => joined.includes(keyword));
+  const matched = keywords.filter((keyword) => keyword.length >= 2 && joined.includes(keyword));
   if (matched.length === 0) return { level: 0, evidence: '' };
   const evidence = sentenceWith(texts, new RegExp(matched.map(escapeRegExp).join('|'))) ?? '';
   const level: 1 | 2 = matched.length >= 2 && evidence.length >= 20 ? 2 : 1;
-  return { level, evidence: evidence.slice(0, 100) };
+  return { level, evidence: evidence.slice(0, 160) };
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function correctionWasAddressed(scenario: TeachingScenario, joined: string): boolean {
+  const correction = scenario.misconceptions[0]?.correction ?? '';
+  const tokens = correction
+    .split(/[\s,.;:!?。]+/)
+    .map((token) => token.trim())
+    .filter((token) => token.length >= 2)
+    .slice(0, 8);
+  if (tokens.length === 0) return false;
+  const matched = tokens.filter((token) => joined.includes(token)).length;
+  return matched >= Math.min(2, tokens.length);
+}
+
+function exampleWasUsed(joined: string): boolean {
+  return /(예를\s*들|예시|예를\s*보|처럼|비유|그림|직접\s*해|실험|경험|일상생활)/.test(joined);
 }
 
 export function mockEvaluation(scenario: TeachingScenario, studentTexts: string[]): TeachingEvaluation {
@@ -179,9 +195,9 @@ export function mockEvaluation(scenario: TeachingScenario, studentTexts: string[
     };
   });
 
-  const corrected = /분모[^.!?。]{0,40}(작|나누)|(작|나누)[^.!?。]{0,40}분모/.test(joined);
-  const exampleUsed = /(피자|사과|케이크|초콜릿|초콜렛|빵|연필|쿠키|떡)/.test(joined);
-  const hasCausal = /(왜냐하면|때문|니까|그래서|수록|하면)/.test(joined);
+  const corrected = correctionWasAddressed(scenario, joined);
+  const exampleUsed = exampleWasUsed(joined);
+  const hasCausal = /(왜냐하면|때문|니까|그래서|수록|하면|그러면|따라서)/.test(joined);
   const chars = joined.replace(/\s/g, '').length;
   const score = Math.min(
     95,
@@ -189,8 +205,8 @@ export function mockEvaluation(scenario: TeachingScenario, studentTexts: string[
   );
   const reasons = [
     studentTexts.length >= 4 ? '설명을 여러 번 이어서 들려주었어요.' : '설명이 조금 짧았어요.',
-    exampleUsed ? '일상 예시를 사용했어요.' : '구체적인 예시가 있으면 더 좋아요.',
-    corrected ? '오개념을 정확히 짚었어요.' : '오개념을 바로잡는 부분이 아직 부족해요.',
+    exampleUsed ? '구체적인 예시를 사용했어요.' : '구체적인 예시가 있으면 더 좋아요.',
+    corrected ? '오개념을 바로잡는 설명이 있었어요.' : '오개념을 바로잡는 부분이 아직 부족해요.',
   ];
 
   return {
@@ -203,63 +219,56 @@ export function mockEvaluation(scenario: TeachingScenario, studentTexts: string[
   };
 }
 
-function inferChoiceAnswer(question: CheckQuestion, quote: string | null): string {
-  const correct = correctAnswerLabel(question);
-  const q = quote ?? '';
-  const saysSmaller = /(작|나누|수록)/.test(q);
-  const saysBigger = /(크|커|많)/.test(q);
+function answerAppearsInText(answer: string, text: string): boolean {
+  const normalizedAnswer = normalizeText(answer);
+  const normalizedText = normalizeText(text);
+  if (normalizedAnswer.length < 2) return false;
+  return normalizedText.includes(normalizedAnswer);
+}
 
-  if (question.id === 'q2') {
-    if (saysSmaller) return 'O';
-    if (saysBigger) return 'X';
-    return correct;
-  }
-
-  if (question.kind === 'choice') {
-    if (/1\/8/.test(q) && saysBigger && !saysSmaller) return '1/8';
-    if (/1\/4/.test(q) && saysBigger) return '1/4';
-    if (saysSmaller) return '1/4';
-    if (saysBigger) return '1/8';
-    return correct;
-  }
-
-  if (question.kind === 'short') {
-    if (
-      /8\s*조각[^.!?。]{0,15}(더\s*)?(크|커|많)/.test(q) &&
-      !/5\s*조각[^.!?。]{0,15}(더\s*)?(크|커|많)/.test(q)
-    ) {
-      return '8조각';
-    }
-    if (/5\s*조각/.test(q) || saysSmaller) return '5조각';
-    if (saysBigger) return '8조각';
-    return correct;
-  }
-
-  return correct;
+function quoteForQuestion(question: CheckQuestion, studentTexts: string[]): string | null {
+  const candidates = [
+    correctAnswerLabel(question),
+    question.answerText ?? '',
+    ...question.acceptableAnswers,
+    ...question.options,
+  ]
+    .map((candidate) => candidate.trim())
+    .filter((candidate) => candidate.length >= 2);
+  if (candidates.length === 0) return null;
+  const pattern = new RegExp(candidates.map(escapeRegExp).join('|'));
+  return sentenceWith(studentTexts, pattern);
 }
 
 /**
- * 학생 설명에 직접 근거가 있으면 인용하고, 없으면 배운 개념으로 답한다.
- * 설명이 오개념을 담고 있으면 하니도 그 오개념대로 답한다.
+ * AI가 실패했을 때 사용하는 보수적 목 쪽지시험.
+ * 학생 설명에 근거가 보이지 않으면 정답을 추측하지 않고 "설명에서 못 들었어요"로 답한다.
  */
 export function mockQuizAnswers(scenario: TeachingScenario, studentTexts: string[]): HaniQuizAnswerPayload {
-  const hasExplanation = studentTexts.join('').replace(/\s/g, '').length >= 20;
+  const joined = studentTexts.join(' ');
   const answers = scenario.checkQuestions.map((question) => {
-    const pattern =
-      question.kind === 'ox'
-        ? /(분모|조각|나누|작|크|수록)/
-        : question.kind === 'short'
-          ? /(조각|피자|나누)/
-          : /(1\/4|1\/8|분모|조각|나누)/;
-    const quote = sentenceWith(studentTexts, pattern);
-    const answer = quote
-      ? inferChoiceAnswer(question, quote)
-      : hasExplanation
-        ? correctAnswerLabel(question)
-        : '설명에서 못 들었어요';
+    const quote = quoteForQuestion(question, studentTexts);
+    const correct = correctAnswerLabel(question);
+    let answer = '설명에서 못 들었어요';
+
+    if (question.kind === 'short') {
+      const accepted = [question.answerText ?? '', ...question.acceptableAnswers].filter(Boolean);
+      const found = accepted.find((candidate) => answerAppearsInText(candidate, joined));
+      if (found) answer = found;
+    } else if (question.kind === 'choice') {
+      const found = question.options.find(
+        (option, index) => index === question.answerIndex && answerAppearsInText(option, joined),
+      );
+      if (found) answer = found;
+    } else {
+      const wantsO = question.answerIndex === 0;
+      if (wantsO && /(맞|그래|응|o\b|yes|true)/i.test(joined)) answer = 'O';
+      if (!wantsO && /(아니|틀|아닙|x\b|no|false)/i.test(joined)) answer = 'X';
+    }
+
     return {
       questionId: question.id,
-      answer,
+      answer: answer || correct,
       usedQuote: quote,
       confidence: quote ? ('high' as const) : ('low' as const),
     };

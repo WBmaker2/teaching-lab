@@ -11,10 +11,12 @@ const nickname = z
 export const joinClassSchema = z.object({
   code: z.string().trim().min(4).max(12),
   nickname,
+  consent: z.boolean().optional(),
 });
 
 export const teachingStartSchema = z.object({
   scenarioId: z.string().trim().min(1).max(128),
+  selfRating: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
 });
 
 export const teachingReplySchema = z.object({

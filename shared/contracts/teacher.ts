@@ -47,7 +47,10 @@ export interface ScenarioSaveRequest {
   persona: Persona;
   introMessage?: string;
   estimatedMinutes?: number;
-  status?: 'draft' | 'published';
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+  transferQuestion?: CheckQuestion | null;
+  status?: 'draft' | 'published' | 'archived';
 }
 
 export interface ScenarioSaveResponse {
@@ -132,4 +135,167 @@ export interface DeleteSessionRequest {
 
 export interface DeleteSessionResponse {
   deleted: boolean;
+}
+
+export interface ScenarioDuplicateRequest {
+  scenarioId: string;
+  title?: string;
+}
+
+export interface ScenarioDuplicateResponse {
+  scenarioId: string;
+}
+
+export interface ScenarioArchiveRequest {
+  scenarioId: string;
+  archived: boolean;
+}
+
+export interface ScenarioArchiveResponse {
+  status: ScenarioStatus;
+}
+
+export interface ScenarioShareCreateRequest {
+  scenarioId: string;
+}
+
+export interface ScenarioShareCreateResponse {
+  code: string;
+  expiresAt: string;
+}
+
+export interface ScenarioShareImportRequest {
+  code: string;
+}
+
+export interface ScenarioShareImportResponse {
+  scenarioId: string;
+}
+
+export interface LessonTemplate {
+  id: string;
+  title: string;
+  grade: Grade;
+  subject: Subject;
+  topic: string;
+  standards: string[];
+  description: string;
+  estimatedMinutes: number;
+  keyConcepts: KeyConcept[];
+  misconceptions: Misconception[];
+  checkQuestions: CheckQuestion[];
+  transferQuestion?: CheckQuestion | null;
+}
+
+export interface LessonTemplateCopyRequest {
+  templateId: string;
+}
+
+export interface LessonTemplateCopyResponse {
+  scenarioId: string;
+}
+
+export interface TeacherReviewSaveRequest {
+  sessionId: string;
+  conceptLevels: Record<string, 0 | 1 | 2>;
+  clarityScore?: number;
+  comment?: string;
+  approve: boolean;
+}
+
+export interface TeacherReviewSaveResponse {
+  approved: boolean;
+  aiAgreement: number;
+  conceptScore?: number;
+  clarityScore?: number;
+  understandingAfter?: number;
+}
+
+export interface StudentReflectionSaveRequest {
+  sessionId: string;
+  text: string;
+}
+
+export interface StudentReflectionSaveResponse {
+  saved: boolean;
+}
+
+export interface TransferAnswerSaveRequest {
+  sessionId: string;
+  text: string;
+}
+
+export interface TransferAnswerSaveResponse {
+  saved: boolean;
+}
+
+export interface RetentionAnswerSaveRequest {
+  sessionId: string;
+  text: string;
+}
+
+export interface RetentionAnswerSaveResponse {
+  saved: boolean;
+}
+
+export interface UsageSummaryRequest {
+  days?: number;
+}
+
+export interface UsageDayRow {
+  date: string;
+  calls: number;
+  costUsd: number;
+}
+
+export interface UsageFeatureRow {
+  feature: string;
+  calls: number;
+  costUsd: number;
+}
+
+export interface UsageSessionRow {
+  sessionId: string;
+  calls: number;
+  costUsd: number;
+}
+
+export interface UsageSummaryResponse {
+  days: number;
+  calls: number;
+  costUsd: number;
+  promptTokens: number;
+  completionTokens: number;
+  monthCostUsd: number;
+  monthBudgetUsd: number;
+  byDay: UsageDayRow[];
+  byFeature: UsageFeatureRow[];
+  bySession: UsageSessionRow[];
+}
+
+export interface AiHealthResponse {
+  mode: 'live' | 'mock';
+  ok: boolean;
+  latencyMs: number;
+  message: string;
+}
+
+export interface ClientErrorReportRequest {
+  message: string;
+  stack?: string;
+  url?: string;
+  userAgent?: string;
+}
+
+export interface ClientErrorReportResponse {
+  logged: boolean;
+}
+
+export interface DataDeletionRequest {
+  reason?: string;
+}
+
+export interface DataDeletionResponse {
+  deleted: boolean;
+  mode: 'student' | 'requested';
 }

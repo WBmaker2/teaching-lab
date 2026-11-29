@@ -8,9 +8,11 @@ import type {
 } from '../../../shared/contracts/teaching';
 import {
   clampScore,
+  conceptAppliedQuizScoreOf,
   conceptScoreOf,
   correctAnswerLabel,
   gradeQuizAnswer,
+  groundedQuizScoreOf,
   isGroundedQuote,
   quizScoreOf,
   understandingAfterOf,
@@ -29,6 +31,7 @@ export function buildQuizResults(
     const grounded = isGroundedQuote(usedQuote, studentTexts);
     const text = answer?.answer?.trim() || '설명에서 못 들었어요';
     const rawCorrect = gradeQuizAnswer(question, text);
+    const correct = rawCorrect && (grounded || canApplyConcept);
     return {
       questionId: question.id,
       kind: question.kind,
@@ -37,7 +40,8 @@ export function buildQuizResults(
       answer: text,
       usedQuote,
       grounded,
-      correct: rawCorrect && (grounded || canApplyConcept),
+      correct,
+      gradingBasis: (correct ? (grounded ? 'grounded' : 'concept') : 'none') as HaniQuizResult['gradingBasis'],
       confidence: answer?.confidence ?? 'low',
       correctAnswer: correctAnswerLabel(question),
       explanation: question.explanation,
@@ -50,10 +54,14 @@ export function buildReport(args: {
   evaluation: TeachingEvaluation;
   quiz: HaniQuizResult[];
   before: number;
+  baselineSource?: 'self' | 'default' | 'retry';
+  provisional?: boolean;
 }): TeachingReport {
-  const { evaluation, quiz, before } = args;
+  const { scenario, evaluation, quiz, before, baselineSource = 'default', provisional = false } = args;
   const conceptScore = conceptScoreOf(evaluation.concepts);
   const quizScore = quizScoreOf(quiz);
+  const groundedQuizScore = groundedQuizScoreOf(quiz);
+  const conceptAppliedQuizScore = conceptAppliedQuizScoreOf(quiz);
   const clarityScore = clampScore(evaluation.clarity.score);
   const understandingAfter = understandingAfterOf(conceptScore, quizScore, clarityScore);
 
@@ -95,7 +103,10 @@ export function buildReport(args: {
   if (nextSteps.length < 2) nextSteps.push('하니에게 다른 예를 하나 더 들어 설명해 보세요.');
 
   const firstGapLabel = gaps[0]?.label;
-  const topConcept = evaluation.concepts.find((item) => item.level === 2)?.label ?? '조각이 작아진다는 것';
+  const topConcept =
+    evaluation.concepts.find((item) => item.level === 2)?.label ??
+    scenario.keyConcepts[0]?.label ??
+    scenario.topic;
   const haniNote =
     understandingAfter >= 70
       ? `이제 ‘${topConcept}’는 알겠어요. ${firstGapLabel ? `‘${firstGapLabel}’는 아직 헷갈려요.` : '다른 예로도 설명해 줄래요?'}`
@@ -106,10 +117,14 @@ export function buildReport(args: {
     understandingAfter,
     conceptScore,
     quizScore,
+    groundedQuizScore,
+    conceptAppliedQuizScore,
     clarityScore,
     strengths: strengths.slice(0, 2),
     gaps,
     nextSteps: nextSteps.slice(0, 2),
     haniNote,
+    provisional,
+    baselineSource,
   };
 }

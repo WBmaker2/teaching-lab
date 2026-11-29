@@ -91,7 +91,9 @@ export function Session() {
           getDocs(collection(db, 'teachingSessions', data.id, 'turns')),
         ]);
         if (!active) return;
-        if (scenarioSnap.exists()) {
+        if (data.scenarioSnapshot) {
+          setScenario({ ...data.scenarioSnapshot, id: data.scenarioSnapshot.id });
+        } else if (scenarioSnap.exists()) {
           setScenario({ ...(scenarioSnap.data() as TeachingScenario), id: scenarioSnap.id });
         }
         const loadedTurns = turnsSnap.docs
@@ -264,7 +266,7 @@ export function Session() {
               나가기
             </Link>
             <div className="session-header__title">
-              <h1 className="session-header__title-text">{scenario?.title ?? '분수의 크기 비교'}</h1>
+              <h1 className="session-header__title-text">{scenario?.title ?? '오늘의 수업'}</h1>
               <span>{scenario?.topic ?? '하니에게 내 말로 설명해요'}</span>
             </div>
             <div className="turn-progress" aria-label={`설명 ${turnCount}번, 최대 8번`}>

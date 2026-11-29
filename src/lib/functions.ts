@@ -26,6 +26,31 @@ import type {
   ScenarioDraftResponse,
   ScenarioQuizDraftRequest,
   ScenarioQuizDraftResponse,
+  ScenarioDuplicateRequest,
+  ScenarioDuplicateResponse,
+  ScenarioArchiveRequest,
+  ScenarioArchiveResponse,
+  ScenarioShareCreateRequest,
+  ScenarioShareCreateResponse,
+  ScenarioShareImportRequest,
+  ScenarioShareImportResponse,
+  LessonTemplateCopyRequest,
+  LessonTemplateCopyResponse,
+  TeacherReviewSaveRequest,
+  TeacherReviewSaveResponse,
+  StudentReflectionSaveRequest,
+  StudentReflectionSaveResponse,
+  TransferAnswerSaveRequest,
+  TransferAnswerSaveResponse,
+  RetentionAnswerSaveRequest,
+  RetentionAnswerSaveResponse,
+  UsageSummaryRequest,
+  UsageSummaryResponse,
+  AiHealthResponse,
+  ClientErrorReportRequest,
+  ClientErrorReportResponse,
+  DataDeletionRequest,
+  DataDeletionResponse,
   PreviewCreateRequest,
   PreviewCreateResponse,
   TeacherNoteSaveRequest,
@@ -74,6 +99,32 @@ export const api = {
     call<ClassroomCreateRequest, ClassroomCreateResponse>('classroomCreate', data, 20_000),
   scenarioSave: (data: ScenarioSaveRequest) =>
     call<ScenarioSaveRequest, ScenarioSaveResponse>('scenarioSave', data, 20_000),
+  scenarioDuplicate: (data: ScenarioDuplicateRequest) =>
+    call<ScenarioDuplicateRequest, ScenarioDuplicateResponse>('scenarioDuplicate', data, 20_000),
+  scenarioArchive: (data: ScenarioArchiveRequest) =>
+    call<ScenarioArchiveRequest, ScenarioArchiveResponse>('scenarioArchive', data, 20_000),
+  scenarioShareCreate: (data: ScenarioShareCreateRequest) =>
+    call<ScenarioShareCreateRequest, ScenarioShareCreateResponse>('scenarioShareCreate', data, 20_000),
+  scenarioShareImport: (data: ScenarioShareImportRequest) =>
+    call<ScenarioShareImportRequest, ScenarioShareImportResponse>('scenarioShareImport', data, 20_000),
+  lessonTemplateCopy: (data: LessonTemplateCopyRequest) =>
+    call<LessonTemplateCopyRequest, LessonTemplateCopyResponse>('lessonTemplateCopy', data, 20_000),
+  teacherReviewSave: (data: TeacherReviewSaveRequest) =>
+    call<TeacherReviewSaveRequest, TeacherReviewSaveResponse>('teacherReviewSave', data, 20_000),
+  saveStudentReflection: (data: StudentReflectionSaveRequest) =>
+    call<StudentReflectionSaveRequest, StudentReflectionSaveResponse>('saveStudentReflection', data, 15_000),
+  saveTransferAnswer: (data: TransferAnswerSaveRequest) =>
+    call<TransferAnswerSaveRequest, TransferAnswerSaveResponse>('saveTransferAnswer', data, 15_000),
+  saveRetentionAnswer: (data: RetentionAnswerSaveRequest) =>
+    call<RetentionAnswerSaveRequest, RetentionAnswerSaveResponse>('saveRetentionAnswer', data, 15_000),
+  teacherUsageSummary: (data: UsageSummaryRequest = {}) =>
+    call<UsageSummaryRequest, UsageSummaryResponse>('teacherUsageSummary', data, 20_000),
+  aiHealthCheck: () =>
+    call<Record<string, never>, AiHealthResponse>('aiHealthCheck', {}, 35_000),
+  logClientError: (data: ClientErrorReportRequest) =>
+    call<ClientErrorReportRequest, ClientErrorReportResponse>('logClientError', data, 10_000),
+  requestDataDeletion: (data: DataDeletionRequest = {}) =>
+    call<DataDeletionRequest, DataDeletionResponse>('requestDataDeletion', data, 130_000),
   scenarioDraft: (data: ScenarioDraftRequest) =>
     call<ScenarioDraftRequest, ScenarioDraftResponse>('scenarioDraft', data, 90_000),
   scenarioQuizDraft: (data: ScenarioQuizDraftRequest) =>

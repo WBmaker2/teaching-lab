@@ -24,7 +24,7 @@ export function parseUpdateLog(markdown: string): LogSection[] {
 }
 
 export function UpdateLogModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const sections = useMemo(() => parseUpdateLog(rawLog), []);
+  const sections = useMemo(() => parseUpdateLog(rawLog).reverse(), []);
   return (
     <Modal
       open={open}

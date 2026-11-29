@@ -47,6 +47,7 @@ async function generateReply(args: {
   sessionId: string;
   requestId: string;
   uid: string;
+  deadlineAt: number;
 }): Promise<HaniReplyPayload> {
   const { scenario, turns, safeText, turnIndex, sessionId, requestId } = args;
   if (isMockMode()) {
@@ -92,7 +93,13 @@ async function generateReply(args: {
     effort: 'low',
     temperature: 0.6,
     maxTokens: 4000,
-    usageContext: { uid: args.uid, kind: 'student', feature: 'teaching_reply' },
+    deadlineAt: args.deadlineAt,
+    usageContext: {
+      uid: args.uid,
+      kind: 'student',
+      feature: 'teaching_reply',
+      classroomId: scenario.classroomId,
+    },
   });
 
   if (parsed.safety.givesAnswer || parsed.safety.injectionSuspected) {
@@ -154,12 +161,17 @@ export const teachingReply = onCall(
         throw appError('INVALID_INPUT', '턴 순서가 맞지 않아요. 화면을 새로고침해 주세요.', requestId);
       }
 
-      const scenarioSnap = await db.doc(`teachingScenarios/${session.scenarioId}`).get();
-      if (!scenarioSnap.exists) throw appError('INVALID_INPUT', '수업 정보를 찾을 수 없어요.', requestId);
-      const scenario = {
-        ...(scenarioSnap.data() as Omit<TeachingScenario, 'id'>),
-        id: scenarioSnap.id,
-      } as TeachingScenario;
+      let scenario: TeachingScenario;
+      if (session.scenarioSnapshot) {
+        scenario = session.scenarioSnapshot;
+      } else {
+        const scenarioSnap = await db.doc(`teachingScenarios/${session.scenarioId}`).get();
+        if (!scenarioSnap.exists) throw appError('INVALID_INPUT', '수업 정보를 찾을 수 없어요.', requestId);
+        scenario = {
+          ...(scenarioSnap.data() as Omit<TeachingScenario, 'id'>),
+          id: scenarioSnap.id,
+        } as TeachingScenario;
+      }
 
       const safety = inspectStudentText(input.message);
       const turnsSnap = await sessionRef.collection('turns').get();
@@ -191,6 +203,7 @@ export const teachingReply = onCall(
             sessionId: sessionRef.id,
             requestId,
             uid: profile.uid,
+            deadlineAt: startedAt + 50_000,
           });
         } catch (error) {
           if (!isAiFailure(error)) throw error;

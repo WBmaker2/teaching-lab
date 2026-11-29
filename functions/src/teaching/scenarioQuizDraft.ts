@@ -224,7 +224,7 @@ export const scenarioQuizDraft = onCall(
           effort: 'high',
           temperature: 0.4,
           maxTokens: 5000,
-          usageContext: { uid: profile.uid, kind: 'teacher', feature: 'scenario_quiz' },
+          usageContext: { uid: profile.uid, kind: 'teacher', feature: 'scenario_quiz', classroomId: profile.classroomId ?? undefined },
         });
         const result = normalize(parsed);
         logEvent({

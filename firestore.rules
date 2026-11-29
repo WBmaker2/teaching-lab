@@ -110,6 +110,27 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // AI 이벤트·오류 로그·삭제 요청은 Functions/관리자만 접근한다.
+    match /aiUsageEvents/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /clientErrors/{errorId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /dataDeletionRequests/{requestId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // 시나리오 공유 코드는 callable을 통해서만 사용한다.
+    match /scenarioShares/{code} {
+      allow read, write: if false;
+    }
+
     // 감사 로그: 관리자만.
     match /auditLogs/{logId} {
       allow read: if isAdmin();

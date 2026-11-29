@@ -136,7 +136,7 @@ export const factoryQuality = onCall(
             effort: 'high',
             temperature: 0.1,
             maxTokens: 6000,
-            usageContext: { uid: profile.uid, kind: 'teacher', feature: 'factory_quality' },
+            usageContext: { uid: profile.uid, kind: 'teacher', feature: 'factory_quality', classroomId: profile.classroomId ?? undefined },
           });
           results = targets.map((question, index) => {
             const found = parsed.results.find((item) => item.index === index) ?? parsed.results[index];

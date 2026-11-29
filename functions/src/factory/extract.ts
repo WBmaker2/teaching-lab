@@ -70,7 +70,7 @@ export const factoryExtract = onCall(
         temperature: 0.1,
         maxTokens: 4000,
         jsonMode: false,
-        usageContext: { uid: profile.uid, kind: 'teacher', feature: 'factory_extract' },
+        usageContext: { uid: profile.uid, kind: 'teacher', feature: 'factory_extract', classroomId: profile.classroomId ?? undefined },
       });
 
       const text = result.text

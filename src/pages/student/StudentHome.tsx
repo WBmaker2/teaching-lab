@@ -6,13 +6,25 @@ import { Alert } from '../../components/ui/Alert';
 import { HaniAvatar } from '../../components/ui/HaniAvatar';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, ConceptChip, EmptyState, PaperCard } from '../../components/ui/PaperCard';
+import { StickerButton } from '../../components/ui/StickerButton';
 import { useAuth } from '../../app/providers';
 import { db } from '../../lib/firebase';
+import { api } from '../../lib/functions';
+import { toAppError } from '../../lib/errors';
 import { dateLabel, scoreBand, sessionStatusLabel } from '../../lib/profile';
 import type { TeachingScenario, TeachingSession } from '../../../shared/contracts/teaching';
 
 type ScenarioWithId = TeachingScenario & { id: string };
 type SessionWithId = TeachingSession & { id: string };
+
+function isScenarioOpen(scenario: ScenarioWithId): boolean {
+  const now = Date.now();
+  const from = scenario.availableFrom ? Date.parse(scenario.availableFrom) : NaN;
+  const until = scenario.availableUntil ? Date.parse(scenario.availableUntil) : NaN;
+  if (Number.isFinite(from) && now < from) return false;
+  if (Number.isFinite(until) && now > until) return false;
+  return true;
+}
 
 export function StudentHome() {
   const { profile } = useAuth();
@@ -22,6 +34,10 @@ export function StudentHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [retentionDraft, setRetentionDraft] = useState('');
+  const [retentionSaving, setRetentionSaving] = useState(false);
+  const [retentionMessage, setRetentionMessage] = useState('');
+  const [retentionError, setRetentionError] = useState('');
 
   useEffect(() => {
     if (!profile?.uid || !profile.classroomId) return;
@@ -75,10 +91,41 @@ export function StudentHome() {
     return undefined;
   }, [location.hash, loading]);
 
-  const featured = scenarios[0];
+  const openScenarios = scenarios.filter(isScenarioOpen);
+  const featured = openScenarios[0];
   const activeSession = sessions.find((session) => session.status === 'teaching');
+  const reviewSession = sessions.find(
+    (session) =>
+      session.status === 'report' &&
+      Boolean(session.reviewAt) &&
+      new Date(session.reviewAt!).getTime() <= Date.now() &&
+      !session.retentionCompletedAt,
+  );
   const misconception = featured?.misconceptions[0]?.statement.replace(/[.!?。]+$/, '') ?? '';
   const scenarioTitle = new Map(scenarios.map((scenario) => [scenario.id, scenario.title]));
+
+  async function handleRetention() {
+    if (!reviewSession || !retentionDraft.trim()) return;
+    setRetentionSaving(true);
+    setRetentionError('');
+    setRetentionMessage('');
+    try {
+      await api.saveRetentionAnswer({ sessionId: reviewSession.id, text: retentionDraft.trim() });
+      setSessions((previous) =>
+        previous.map((session) =>
+          session.id === reviewSession.id
+            ? { ...session, retentionAnswer: retentionDraft.trim(), retentionCompletedAt: new Date().toISOString() }
+            : session,
+        ),
+      );
+      setRetentionMessage('복습 답변을 저장했어요. 선생님도 볼 수 있어요.');
+      setRetentionDraft('');
+    } catch (caught) {
+      setRetentionError(toAppError(caught).message);
+    } finally {
+      setRetentionSaving(false);
+    }
+  }
 
   return (
     <div className="page">
@@ -92,6 +139,56 @@ export function StudentHome() {
               <p>하니가 네 설명을 기다리고 있어요. 오늘은 무엇을 가르쳐 볼까요?</p>
             </div>
           </div>
+
+          {!reviewSession && retentionMessage && (
+            <div style={{ marginBottom: 18 }}>
+              <Alert variant="info">{retentionMessage}</Alert>
+            </div>
+          )}
+
+          {reviewSession && (
+            <PaperCard tint="teal" className="retention-card reveal reveal--delay-1">
+              <div className="row row--between" style={{ gap: 12, alignItems: 'flex-start' }}>
+                <div>
+                  <div className="eyebrow">다음 날 복습</div>
+                  <h2 className="display" style={{ fontSize: '1.35rem', marginTop: 6 }}>
+                    어제 배운 걸 다시 꺼내 볼까요?
+                  </h2>
+                  <p className="small muted" style={{ marginTop: 6 }}>
+                    {scenarioTitle.get(reviewSession.scenarioId) ?? '지난 수업'}에서 배운 내용을 내 말로 다시 설명해 보세요.
+                  </p>
+                </div>
+                <HaniAvatar mood="curious" decorative />
+              </div>
+              <div className="field" style={{ marginTop: 14 }}>
+                <label htmlFor="retention-answer">기억나는 대로 설명하기</label>
+                <textarea
+                  id="retention-answer"
+                  className="textarea"
+                  rows={3}
+                  value={retentionDraft}
+                  onChange={(event) => setRetentionDraft(event.target.value)}
+                  maxLength={1000}
+                  placeholder="예: 전체를 더 많이 나눌수록 한 조각은 작아져요."
+                />
+              </div>
+              {retentionError && <Alert>{retentionError}</Alert>}
+              {retentionMessage && <Alert variant="info">{retentionMessage}</Alert>}
+              <div className="row row--between" style={{ marginTop: 10 }}>
+                <span className="tiny muted">{retentionDraft.length}/1000</span>
+                <StickerButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  loading={retentionSaving}
+                  disabled={!retentionDraft.trim()}
+                  onClick={handleRetention}
+                >
+                  복습 답변 저장
+                </StickerButton>
+              </div>
+            </PaperCard>
+          )}
 
           {error && (
             <div style={{ marginBottom: 18 }}>
@@ -178,13 +275,13 @@ export function StudentHome() {
             </PaperCard>
           )}
 
-          {scenarios.length > 1 && (
+          {openScenarios.length > 1 && (
             <section style={{ marginTop: 30 }}>
               <h2 className="display" style={{ fontSize: '1.35rem', marginBottom: 12 }}>
                 우리 반 다른 수업
               </h2>
               <div className="record-list">
-                {scenarios.slice(1).map((scenario) => (
+                {openScenarios.slice(1).map((scenario) => (
                   <div key={scenario.id} className="record-item">
                     <div className="record-item__main">
                       <div className="record-item__title">{scenario.title}</div>
@@ -234,7 +331,7 @@ export function StudentHome() {
                     >
                       <div className="record-item__main">
                         <div className="record-item__title">
-                          {scenarioTitle.get(session.scenarioId) ?? '분수의 크기 비교'}
+                          {scenarioTitle.get(session.scenarioId) ?? '오늘의 수업'}
                         </div>
                         <div className="record-item__meta">
                           {dateLabel(session.startedAt)} · 설명 {session.turnCount ?? 0}번

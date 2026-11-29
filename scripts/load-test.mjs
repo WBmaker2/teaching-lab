@@ -140,7 +140,7 @@ async function runStudent(index, appCheckToken) {
 
     stage = 'join';
     const joinStarted = Date.now();
-    await call('joinClass', { code: CLASS_CODE, nickname: label }, auth.idToken, appCheckToken);
+    await call('joinClass', { code: CLASS_CODE, nickname: label, consent: true }, auth.idToken, appCheckToken);
     timings.join = Date.now() - joinStarted;
 
     stage = 'start';

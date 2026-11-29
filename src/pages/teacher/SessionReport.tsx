@@ -47,6 +47,12 @@ export function SessionReport() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [reviewLevels, setReviewLevels] = useState<Record<string, 0 | 1 | 2>>({});
+  const [reviewClarity, setReviewClarity] = useState(80);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState('');
+  const [reviewError, setReviewError] = useState('');
 
   useEffect(() => {
     if (!sessionId || !profile?.uid) return;
@@ -68,6 +74,12 @@ export function SessionReport() {
           return;
         }
         setSession(data);
+        const levels = data.teacherReview?.conceptLevels
+          ? { ...data.teacherReview.conceptLevels }
+          : Object.fromEntries((data.evaluation?.concepts ?? []).map((concept) => [concept.id, concept.level]));
+        setReviewLevels(levels);
+        setReviewClarity(data.teacherReview?.clarityScore ?? data.report?.clarityScore ?? 80);
+        setReviewComment(data.teacherReview?.comment ?? '');
 
         const [scenarioSnap, turnsSnap, noteSnap] = await Promise.all([
           getDoc(doc(db, 'teachingScenarios', data.scenarioId)),
@@ -155,6 +167,61 @@ export function SessionReport() {
     downloadCsv(`session-${session.studentLabel}-${csvTimestamp()}.csv`, rows);
   }
 
+  async function handleReview(approve: boolean) {
+    if (!session) return;
+    setReviewSaving(true);
+    setReviewError('');
+    setReviewMessage('');
+    try {
+      const result = await api.teacherReviewSave({
+        sessionId: session.id,
+        conceptLevels: reviewLevels,
+        clarityScore: reviewClarity,
+        comment: reviewComment.trim() || undefined,
+        approve,
+      });
+      setSession((previous) => {
+        if (!previous) return previous;
+        const after = result.understandingAfter ?? previous.report?.understandingAfter ?? previous.understanding?.after ?? 0;
+        const before = previous.report?.understandingBefore ?? previous.understanding?.before ?? 0;
+        return {
+          ...previous,
+          provisional: approve ? false : previous.provisional,
+          report: previous.report
+            ? {
+                ...previous.report,
+                conceptScore: result.conceptScore ?? previous.report.conceptScore,
+                clarityScore: result.clarityScore ?? previous.report.clarityScore,
+                understandingAfter: after,
+                ...(approve ? { provisional: false } : {}),
+              }
+            : previous.report,
+          understanding: {
+            ...previous.understanding,
+            after,
+            delta: after - before,
+            conceptScore: result.conceptScore ?? previous.understanding?.conceptScore,
+            clarityScore: result.clarityScore ?? previous.understanding?.clarityScore,
+          },
+          teacherReview: {
+            approved: result.approved,
+            reviewedAt: new Date().toISOString(),
+            reviewerUid: profile?.uid,
+            comment: reviewComment.trim() || undefined,
+            conceptLevels: reviewLevels,
+            clarityScore: reviewClarity,
+            aiAgreement: result.aiAgreement,
+          },
+        };
+      });
+      setReviewMessage(approve ? '교사 확인을 저장했어요. 학생 리포트에 표시됩니다.' : '수정 내용을 저장했어요.');
+    } catch (caught) {
+      setReviewError(toAppError(caught).message);
+    } finally {
+      setReviewSaving(false);
+    }
+  }
+
   async function handleDelete() {
     if (!session) return;
     setDeleting(true);
@@ -231,10 +298,13 @@ export function SessionReport() {
             </div>
           </div>
 
-          {flags.includes('ai_fallback') && (
+          {!session.teacherReview?.approved &&
+            (flags.includes('ai_fallback') || flags.includes('mock_ai') || session.provisional) && (
             <div style={{ marginBottom: 14 }}>
               <Alert variant="sun">
-                AI가 일부 응답을 만들지 못해 저장된 시나리오 질문으로 진행된 세션이에요. 결과 해석에 참고해 주세요.
+                {session.provisional
+                  ? 'AI가 일부 응답을 만들지 못한 잠정 결과예요. 아래에서 루브릭을 확인·수정하고 승인해 주세요.'
+                  : 'AI 폴백이 발생한 세션이에요. 결과 해석에 참고해 주세요.'}
               </Alert>
             </div>
           )}
@@ -256,7 +326,9 @@ export function SessionReport() {
               <div className="stat-card">
                 <div className="stat-card__label">쪽지시험</div>
                 <div className="stat-card__value">{report.quizScore}</div>
-                <div className="stat-card__sub">근거 검증 정답</div>
+                <div className="stat-card__sub">
+                  근거 {report.groundedQuizScore ?? 0} · 개념 적용 {report.conceptAppliedQuizScore ?? 0}
+                </div>
               </div>
               <div className="stat-card">
                 <div className="stat-card__label">명료성</div>
@@ -269,6 +341,15 @@ export function SessionReport() {
               <Alert variant="info">아직 결과가 없어요. 학생이 설명을 마치면 점수와 루브릭이 계산됩니다.</Alert>
             </div>
           )}
+
+          <div className="row" style={{ gap: 12, marginTop: 10, marginBottom: 16, flexWrap: 'wrap' }}>
+            <span className="tiny muted">AI 모드: {session.aiMode === 'mock' ? 'mock' : '실제 AI'}</span>
+            <span className="tiny muted">AI 호출: {session.aiCalls ?? 0}회</span>
+            <span className="tiny muted">AI 원가: ${(session.aiCostUsd ?? 0).toFixed(4)}</span>
+            {session.teacherReview?.aiAgreement !== undefined && (
+              <span className="tiny muted">AI-교사 일치도: {session.teacherReview.aiAgreement}%</span>
+            )}
+          </div>
 
           <div className="session-report-grid">
             <div className="stack">
@@ -399,6 +480,91 @@ export function SessionReport() {
             </div>
 
             <div className="stack">
+              <PaperCard>
+                <div className="row row--between" style={{ marginBottom: 10 }}>
+                  <h2 className="display" style={{ fontSize: '1.2rem' }}>
+                    루브릭 확인·승인
+                  </h2>
+                  {session.teacherReview?.approved ? (
+                    <Badge tone="teal">확인 완료</Badge>
+                  ) : (
+                    <Badge tone="coral">확인 필요</Badge>
+                  )}
+                </div>
+                {evaluation ? (
+                  <div className="stack" style={{ gap: 10 }}>
+                    {evaluation.concepts.map((concept) => (
+                      <div key={concept.id} className="review-row">
+                        <span className="small">{concept.label}</span>
+                        <div className="row" style={{ gap: 4 }}>
+                          {([0, 1, 2] as const).map((level) => (
+                            <button
+                              key={level}
+                              type="button"
+                              className={`btn btn--sm${(reviewLevels[concept.id] ?? concept.level) === level ? ' btn--primary' : ''}`}
+                              onClick={() => setReviewLevels((previous) => ({ ...previous, [concept.id]: level }))}
+                            >
+                              {level === 0 ? '놓침' : level === 1 ? '언급' : '근거'}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    <div className="field">
+                      <label htmlFor="review-clarity">명료성 점수</label>
+                      <input
+                        id="review-clarity"
+                        className="input"
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={reviewClarity}
+                        onChange={(event) => setReviewClarity(Number(event.target.value))}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="review-comment">학생에게 남길 확인 한마디 (선택)</label>
+                      <textarea
+                        id="review-comment"
+                        className="textarea"
+                        rows={3}
+                        maxLength={1000}
+                        value={reviewComment}
+                        onChange={(event) => setReviewComment(event.target.value)}
+                        placeholder="예: 분모와 분자를 함께 본 점이 좋아요. 다음에는 다른 예로도 설명해 봐요."
+                      />
+                    </div>
+                    {reviewError && <Alert>{reviewError}</Alert>}
+                    {reviewMessage && <Alert variant="info">{reviewMessage}</Alert>}
+                    <div className="row row--between" style={{ gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn--sm"
+                        onClick={() => handleReview(false)}
+                        disabled={reviewSaving}
+                      >
+                        수정만 저장
+                      </button>
+                      <StickerButton
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        pulse={Boolean(session.provisional || !session.teacherReview?.approved)}
+                        loading={reviewSaving}
+                        onClick={() => handleReview(true)}
+                      >
+                        교사 확인 완료
+                      </StickerButton>
+                    </div>
+                    {session.teacherReview?.aiAgreement !== undefined && (
+                      <p className="tiny muted">AI-교사 일치도 {session.teacherReview.aiAgreement}%</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="small muted">AI 평가가 없어 수정할 루브릭이 없어요.</p>
+                )}
+              </PaperCard>
+
               <PaperCard tint="sun">
                 <h2 className="display" style={{ fontSize: '1.2rem', marginBottom: 8 }}>
                   교사 메모
@@ -446,6 +612,31 @@ export function SessionReport() {
                   </ul>
                 </PaperCard>
               )}
+
+              <PaperCard>
+                <h2 className="display" style={{ fontSize: '1.2rem', marginBottom: 8 }}>
+                  학생의 자기 성찰·도전·복습
+                </h2>
+                <div className="stack" style={{ gap: 10 }}>
+                  <div>
+                    <div className="tiny muted">다음에 설명한다면</div>
+                    <p className="small">{session.reflection?.text || '아직 작성하지 않았어요.'}</p>
+                  </div>
+                  <div>
+                    <div className="tiny muted">전이 문항 답변</div>
+                    <p className="small">{session.transferAnswer || '아직 답하지 않았어요.'}</p>
+                  </div>
+                  <div>
+                    <div className="tiny muted">다음 날 복습 답변</div>
+                    <p className="small">{session.retentionAnswer || '아직 복습하지 않았어요.'}</p>
+                    {session.retentionCorrect !== undefined && (
+                      <Badge tone={session.retentionCorrect ? 'teal' : 'sun'}>
+                        자동 확인: {session.retentionCorrect ? '정답' : '다시 생각'}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </PaperCard>
 
               <PaperCard tint="teal">
                 <h2 className="display" style={{ fontSize: '1.2rem', marginBottom: 8 }}>

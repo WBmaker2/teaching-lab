@@ -53,6 +53,10 @@ export const joinClass = onCall(
         }
       }
 
+      if (input.consent !== true) {
+        throw appError('INVALID_INPUT', '개인정보 수집·이용 안내를 확인해 주세요.', requestId);
+      }
+
       const found = await db.collection('classrooms').where('code', '==', code).limit(1).get();
       if (found.empty) throw appError('CLASS_NOT_FOUND', undefined, requestId);
       const classroomDoc = found.docs[0];
@@ -85,6 +89,7 @@ export const joinClass = onCall(
             classroomName: classroom.name,
             label: nickname,
             labelLower: nickname.toLowerCase(),
+            consentedAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
           },
           { merge: true },
@@ -94,6 +99,7 @@ export const joinClass = onCall(
           label: nickname,
           labelLower: nickname.toLowerCase(),
           joinedAt: FieldValue.serverTimestamp(),
+          consentedAt: FieldValue.serverTimestamp(),
         });
         tx.update(classroomDoc.ref, {
           memberCount: memberCount + 1,

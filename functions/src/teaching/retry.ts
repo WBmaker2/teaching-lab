@@ -8,6 +8,7 @@ import { BASE_OPTIONS } from '../shared/options';
 import { parseInput, teachingRetrySchema } from '../shared/validate';
 import { failCallable } from '../shared/callable';
 import { mockHaniIntro } from '../ai/mock';
+import { isMockMode } from '../ai/opencode';
 import {
   INITIAL_UNDERSTANDING,
   INTRO_STEPS,
@@ -55,14 +56,32 @@ export const teachingRetry = onCall(
         throw appError('SESSION_CLOSED', '다시 설명은 1회만 할 수 있어요.', requestId);
       }
 
-      const scenarioSnap = await db.doc(`teachingScenarios/${original.scenarioId}`).get();
-      if (!scenarioSnap.exists) throw appError('INVALID_INPUT', '수업 정보를 찾을 수 없어요.', requestId);
-      const scenario = {
-        ...(scenarioSnap.data() as Omit<TeachingScenario, 'id'>),
-        id: scenarioSnap.id,
-      } as TeachingScenario;
+      let scenario: TeachingScenario;
+      if (original.scenarioSnapshot) {
+        scenario = original.scenarioSnapshot;
+      } else {
+        const scenarioSnap = await db.doc(`teachingScenarios/${original.scenarioId}`).get();
+        if (!scenarioSnap.exists) throw appError('INVALID_INPUT', '수업 정보를 찾을 수 없어요.', requestId);
+        scenario = {
+          ...(scenarioSnap.data() as Omit<TeachingScenario, 'id'>),
+          id: scenarioSnap.id,
+        } as TeachingScenario;
+      }
 
       const intro = mockHaniIntro(scenario);
+      const baselineBefore = Math.max(
+        0,
+        Math.min(
+          100,
+          Math.round(
+            Number(
+              original.report?.understandingAfter ??
+                original.understanding?.after ??
+                INITIAL_UNDERSTANDING,
+            ),
+          ),
+        ),
+      );
       const result = await db.runTransaction(async (tx) => {
         const fresh = await tx.get(originalRef);
         const freshSession = asSession(fresh.data() ?? {});
@@ -70,7 +89,7 @@ export const teachingRetry = onCall(
         if (freshSession.retrySessionId) {
           const existing = await tx.get(db.doc(`teachingSessions/${freshSession.retrySessionId}`));
           if (existing.exists) {
-            return { sessionId: freshSession.retrySessionId, reused: true };
+            return { sessionId: freshSession.retrySessionId, reused: true, before: baselineBefore };
           }
         }
 
@@ -90,12 +109,16 @@ export const teachingRetry = onCall(
           turnCount: 0,
           startedAt: FieldValue.serverTimestamp(),
           understanding: { before },
+          baselineSource: 'retry',
           quiz: [],
           flags: [],
           promptVersion: freshSession.promptVersion || scenario.promptVersion || PROMPT_VERSION,
           attempt: 2,
           retryOf: originalRef.id,
           retrySessionId: null,
+          scenarioSnapshot: freshSession.scenarioSnapshot ?? { ...scenario, version: scenario.version ?? 1 },
+          scenarioVersion: freshSession.scenarioVersion ?? scenario.version ?? 1,
+          aiMode: isMockMode() ? 'mock' : 'live',
           ...(freshSession.preview ? { preview: true } : {}),
         };
 
@@ -111,7 +134,7 @@ export const teachingRetry = onCall(
           updatedAt: FieldValue.serverTimestamp(),
         });
 
-        return { sessionId: retryRef.id, reused: false };
+        return { sessionId: retryRef.id, reused: false, before };
       });
 
       logEvent({
@@ -135,8 +158,10 @@ export const teachingRetry = onCall(
           keyConcepts: scenario.keyConcepts.map((concept) => ({ id: concept.id, label: concept.label })),
           misconception: scenario.misconceptions[0]?.statement ?? '',
           introSteps: INTRO_STEPS,
+          version: scenario.version ?? 1,
         },
         turnLimit: TURN_LIMITS,
+        baseline: result.before,
       };
     } catch (error) {
       failCallable(error, { fn: 'teachingRetry', requestId, uid, startedAt });

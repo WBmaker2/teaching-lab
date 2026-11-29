@@ -20,11 +20,21 @@ export function Report() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
   const [session, setSession] = useState<SessionWithId | null>(null);
-  const [scenarioTitle, setScenarioTitle] = useState('분수의 크기 비교');
+  const [scenarioTitle, setScenarioTitle] = useState('오늘의 수업');
+  const [transferQuestion, setTransferQuestion] = useState<TeachingScenario['transferQuestion']>(null);
+  const [retryOriginal, setRetryOriginal] = useState<SessionWithId | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState<AppError | null>(null);
+  const [reflectionDraft, setReflectionDraft] = useState('');
+  const [reflectionSaving, setReflectionSaving] = useState(false);
+  const [reflectionMessage, setReflectionMessage] = useState('');
+  const [reflectionError, setReflectionError] = useState('');
+  const [transferDraft, setTransferDraft] = useState('');
+  const [transferSaving, setTransferSaving] = useState(false);
+  const [transferMessage, setTransferMessage] = useState('');
+  const [transferError, setTransferError] = useState('');
 
   useEffect(() => {
     if (!sessionId) return;
@@ -41,9 +51,28 @@ export function Report() {
         }
         const data = { ...(snap.data() as TeachingSession), id: snap.id };
         setSession(data);
-        const scenarioSnap = await getDoc(doc(db, 'teachingScenarios', data.scenarioId));
-        if (active && scenarioSnap.exists()) {
-          setScenarioTitle((scenarioSnap.data() as TeachingScenario).title);
+        setReflectionDraft(data.reflection?.text ?? '');
+        setTransferDraft(data.transferAnswer ?? '');
+        if (data.scenarioSnapshot) {
+          setScenarioTitle(data.scenarioSnapshot.title);
+          setTransferQuestion(data.scenarioSnapshot.transferQuestion ?? null);
+        } else {
+          const scenarioSnap = await getDoc(doc(db, 'teachingScenarios', data.scenarioId));
+          if (active && scenarioSnap.exists()) {
+            const scenario = scenarioSnap.data() as TeachingScenario;
+            setScenarioTitle(scenario.title);
+            setTransferQuestion(scenario.transferQuestion ?? null);
+          }
+        }
+        if (data.retryOf) {
+          try {
+            const originalSnap = await getDoc(doc(db, 'teachingSessions', data.retryOf));
+            if (active && originalSnap.exists()) {
+              setRetryOriginal({ ...(originalSnap.data() as TeachingSession), id: originalSnap.id });
+            }
+          } catch {
+            // 원본 기록이 삭제되어도 현재 리포트는 볼 수 있어야 한다.
+          }
         }
       } catch {
         if (active) setLoadError('결과를 불러오지 못했어요.');
@@ -78,6 +107,9 @@ export function Report() {
   const report = session.report;
   const delta = report.understandingAfter - report.understandingBefore;
   const quiz = session.quiz ?? [];
+  const groundedCount = quiz.filter((item) => item.gradingBasis === 'grounded' || (item.grounded && item.correct)).length;
+  const conceptCount = quiz.filter((item) => item.gradingBasis === 'concept' || (item.correct && !item.grounded)).length;
+  const provisional = report.provisional || session.provisional;
   const attempt = session.attempt ?? 1;
   const canRetry = attempt < 2 && !session.retryOf && !session.retrySessionId;
   const retryBlockedNote = session.retrySessionId
@@ -100,6 +132,36 @@ export function Report() {
     }
   }
 
+  async function handleReflection() {
+    if (!session || !reflectionDraft.trim()) return;
+    setReflectionSaving(true);
+    setReflectionError('');
+    setReflectionMessage('');
+    try {
+      await api.saveStudentReflection({ sessionId: session.id, text: reflectionDraft.trim() });
+      setReflectionMessage('다음 설명 계획을 저장했어요.');
+    } catch (caught) {
+      setReflectionError(toAppError(caught).message);
+    } finally {
+      setReflectionSaving(false);
+    }
+  }
+
+  async function handleTransfer() {
+    if (!session || !transferDraft.trim()) return;
+    setTransferSaving(true);
+    setTransferError('');
+    setTransferMessage('');
+    try {
+      await api.saveTransferAnswer({ sessionId: session.id, text: transferDraft.trim() });
+      setTransferMessage('도전 문제 답변을 저장했어요. 선생님도 볼 수 있어요.');
+    } catch (caught) {
+      setTransferError(toAppError(caught).message);
+    } finally {
+      setTransferSaving(false);
+    }
+  }
+
   return (
     <div className="page">
       <SiteHeader mode="student" />
@@ -117,10 +179,21 @@ export function Report() {
             </div>
           </div>
 
-          {session.flags?.includes('ai_fallback') && (
+          {!session.teacherReview?.approved &&
+            (session.flags?.includes('ai_fallback') || session.flags?.includes('mock_ai') || provisional) && (
             <div style={{ marginBottom: 16 }}>
               <Alert variant="sun">
-                이번 수업은 AI가 잠시 응답하지 못해 저장된 질문으로 진행됐어요. 선생님께 알려 주세요.
+                {provisional
+                  ? '이번 결과는 AI가 잠시 응답하지 못해 만든 잠정 결과예요. 선생님이 확인한 뒤 최종 안내를 받을 수 있어요.'
+                  : '이번 수업은 AI가 잠시 응답하지 못해 저장된 질문으로 진행됐어요. 선생님께 알려 주세요.'}
+              </Alert>
+            </div>
+          )}
+          {session.teacherReview?.approved && (
+            <div style={{ marginBottom: 16 }}>
+              <Alert variant="info">
+                선생님이 이 결과를 확인했어요.
+                {session.teacherReview.comment ? ` ${session.teacherReview.comment}` : ''}
               </Alert>
             </div>
           )}
@@ -137,6 +210,7 @@ export function Report() {
               <UnderstandingMeter before={report.understandingBefore} after={report.understandingAfter} />
               <p className="tiny muted" style={{ marginTop: 10 }}>
                 이해도는 하니가 시험에서 고른 근거와 개념 이해를 함께 계산한 결과예요.
+                {report.baselineSource === 'self' ? ' 수업 전 내 자기진단을 시작점으로 삼았어요.' : ''}
               </p>
             </PaperCard>
 
@@ -217,7 +291,7 @@ export function Report() {
                 하니의 쪽지시험 결과
               </h2>
               <span className="tiny muted">
-                정답 {quiz.filter((item) => item.correct).length} / {quiz.length}
+                정답 {quiz.filter((item) => item.correct).length} / {quiz.length} · 근거 {groundedCount} · 개념 적용 {conceptCount}
               </span>
             </div>
             <div className="result-list">
@@ -268,6 +342,113 @@ export function Report() {
               })}
             </div>
           </section>
+
+          {retryOriginal?.report && (
+            <PaperCard tint="teal" className="report-section" style={{ marginTop: 18 }}>
+              <h2>
+                <Icon name="chart" />
+                1차 설명과 비교
+              </h2>
+              <div className="two-col">
+                <div>
+                  <div className="tiny muted">1차 이해도</div>
+                  <strong className="display" style={{ fontSize: '1.6rem' }}>
+                    {retryOriginal.report.understandingAfter}
+                  </strong>
+                </div>
+                <div>
+                  <div className="tiny muted">2차 이해도</div>
+                  <strong className="display" style={{ fontSize: '1.6rem', color: 'var(--teal-deep)' }}>
+                    {report.understandingAfter}
+                  </strong>
+                </div>
+              </div>
+              <p className="small muted" style={{ marginTop: 8 }}>
+                두 번째 설명에서 {Math.max(0, report.understandingAfter - retryOriginal.report.understandingAfter)}점 더
+                올라갔어요. 달라진 점을 다음 설명에 이어 가 보세요.
+              </p>
+            </PaperCard>
+          )}
+
+          {transferQuestion && (
+            <PaperCard tint="sun" className="report-section" style={{ marginTop: 18 }}>
+              <div className="row row--between" style={{ gap: 10, alignItems: 'flex-start' }}>
+                <div>
+                  <div className="eyebrow">도전 문제</div>
+                  <h2 style={{ marginTop: 6 }}>
+                    <Icon name="target" />
+                    새로운 상황에 적용해 보기
+                  </h2>
+                </div>
+                <Badge tone="sun">전이 문항</Badge>
+              </div>
+              <p className="small" style={{ marginTop: 8 }}>{transferQuestion.text}</p>
+              <div className="field" style={{ marginTop: 12 }}>
+                <label htmlFor="transfer-answer">내 답</label>
+                <textarea
+                  id="transfer-answer"
+                  className="textarea"
+                  rows={3}
+                  value={transferDraft}
+                  onChange={(event) => setTransferDraft(event.target.value)}
+                  maxLength={1000}
+                  placeholder="내 말로 답을 써 보세요."
+                />
+              </div>
+              {transferError && <Alert>{transferError}</Alert>}
+              {transferMessage && <Alert variant="info">{transferMessage}</Alert>}
+              <div className="row row--between" style={{ marginTop: 10 }}>
+                <span className="tiny muted">{transferDraft.length}/1000</span>
+                <StickerButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  loading={transferSaving}
+                  disabled={!transferDraft.trim()}
+                  onClick={handleTransfer}
+                >
+                  도전 문제 저장
+                </StickerButton>
+              </div>
+            </PaperCard>
+          )}
+
+          <PaperCard className="report-section" style={{ marginTop: 18 }}>
+            <h2>
+              <Icon name="pencil" />
+              다음에 설명한다면
+            </h2>
+            <p className="small muted" style={{ marginTop: 4 }}>
+              오늘 설명에서 무엇을 바꾸면 더 좋을지 내 말로 적어 보세요.
+            </p>
+            <div className="field" style={{ marginTop: 10 }}>
+              <label className="sr-only" htmlFor="reflection-text">자기 성찰</label>
+              <textarea
+                id="reflection-text"
+                className="textarea"
+                rows={3}
+                value={reflectionDraft}
+                onChange={(event) => setReflectionDraft(event.target.value)}
+                maxLength={500}
+                placeholder="예: 다음에는 실제 예를 하나 더 넣어서 설명해 볼래요."
+              />
+            </div>
+            {reflectionError && <Alert>{reflectionError}</Alert>}
+            {reflectionMessage && <Alert variant="info">{reflectionMessage}</Alert>}
+            <div className="row row--between" style={{ marginTop: 10 }}>
+              <span className="tiny muted">{reflectionDraft.length}/500</span>
+              <StickerButton
+                type="button"
+                variant="primary"
+                size="sm"
+                loading={reflectionSaving}
+                disabled={!reflectionDraft.trim()}
+                onClick={handleReflection}
+              >
+                성찰 저장
+              </StickerButton>
+            </div>
+          </PaperCard>
 
           <div className="row" style={{ marginTop: 26, justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
             {retryError && (

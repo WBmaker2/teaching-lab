@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { SiteFooter, SiteHeader } from '../../components/layout/SiteShell';
 import { Alert } from '../../components/ui/Alert';
 import { HaniAvatar } from '../../components/ui/HaniAvatar';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, EmptyState, PaperCard } from '../../components/ui/PaperCard';
+import { ClassInsights } from '../../components/teacher/ClassInsights';
 import { useAuth } from '../../app/providers';
 import { db } from '../../lib/firebase';
 import { dateLabel, scoreBand, sessionStatusLabel } from '../../lib/profile';
@@ -28,6 +29,8 @@ export function TeacherDashboard() {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [live, setLive] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'active' | 'done'>('all');
 
   useEffect(() => {
     if (!profile?.classroomId) {
@@ -40,17 +43,9 @@ export function TeacherDashboard() {
 
     async function load() {
       try {
-        const [classroomSnap, scenarioSnap, sessionSnap] = await Promise.all([
+        const [classroomSnap, scenarioSnap] = await Promise.all([
           getDoc(doc(db, 'classrooms', profile!.classroomId!)),
           getDocs(query(collection(db, 'teachingScenarios'), where('classroomId', '==', profile!.classroomId))),
-          getDocs(
-            query(
-              collection(db, 'teachingSessions'),
-              where('classroomId', '==', profile!.classroomId),
-              orderBy('startedAt', 'desc'),
-              limit(20),
-            ),
-          ),
         ]);
         if (!active) return;
         if (classroomSnap.exists()) setClassroom(classroomSnap.data() as ClassroomData);
@@ -58,11 +53,6 @@ export function TeacherDashboard() {
           .map((item) => ({ ...(item.data() as TeachingScenario), id: item.id }))
           .sort((a, b) => a.title.localeCompare(b.title));
         setScenarios(scenarioList);
-        setSessions(
-          sessionSnap.docs
-            .map((item) => ({ ...(item.data() as TeachingSession), id: item.id }))
-            .filter((session) => !session.preview),
-        );
       } catch {
         if (active) setError('학급 정보를 불러오지 못했어요.');
       } finally {
@@ -76,9 +66,52 @@ export function TeacherDashboard() {
     };
   }, [profile, reloadKey]);
 
+  useEffect(() => {
+    if (!profile?.classroomId) return undefined;
+    setLive(false);
+    const q = query(
+      collection(db, 'teachingSessions'),
+      where('classroomId', '==', profile.classroomId),
+      orderBy('startedAt', 'desc'),
+      limit(100),
+    );
+    const unsubscribe = onSnapshot(
+      q,
+      (snap) => {
+        setSessions(
+          snap.docs
+            .map((item) => ({ ...(item.data() as TeachingSession), id: item.id }))
+            .filter((session) => !session.preview),
+        );
+        setLive(true);
+      },
+      () => {
+        setLive(false);
+      },
+    );
+    return unsubscribe;
+  }, [profile?.classroomId, reloadKey]);
+
   const completed = sessions.filter((session) => session.status === 'report').length;
+  const active = sessions.filter((session) => session.status !== 'report').length;
   const completionRate = sessions.length ? Math.round((completed / sessions.length) * 100) : 0;
+  const averageAfter = (() => {
+    const values = sessions
+      .filter((session) => session.status === 'report' && typeof session.understanding?.after === 'number')
+      .map((session) => Number(session.understanding?.after));
+    return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0;
+  })();
+  const fallbackCount = sessions.filter(
+    (session) =>
+      (session.flags?.includes('ai_fallback') || session.provisional) &&
+      !session.teacherReview?.approved,
+  ).length;
   const titleById = new Map(scenarios.map((scenario) => [scenario.id, scenario.title]));
+  const visibleSessions = sessions.filter((session) => {
+    if (filter === 'active') return session.status !== 'report';
+    if (filter === 'done') return session.status === 'report';
+    return true;
+  });
 
   async function copyCode() {
     if (!classroom) return;
@@ -158,29 +191,46 @@ export function TeacherDashboard() {
                   <div className="stat-card__sub">전체 {scenarios.length}개</div>
                 </div>
                 <div className="stat-card">
-                  <div className="stat-card__label">최근 세션</div>
-                  <div className="stat-card__value">{sessions.length}</div>
-                  <div className="stat-card__sub">최근 20개 기준</div>
+                  <div className="stat-card__label">진행 중</div>
+                  <div className="stat-card__value">{active}</div>
+                  <div className="stat-card__sub">최근 100개 세션 · {live ? '실시간' : '연결 중'}</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-card__label">완료율</div>
                   <div className="stat-card__value">{completionRate}%</div>
-                  <div className="stat-card__sub">최근 세션 중 결과까지 본 비율</div>
+                  <div className="stat-card__sub">평균 이해도 {averageAfter}점</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-card__label">교사 확인 필요</div>
+                  <div className="stat-card__value">{fallbackCount}</div>
+                  <div className="stat-card__sub">AI 폴백·잠정 결과</div>
                 </div>
               </div>
 
               <div className="teacher-grid">
                 <PaperCard>
-                  <div className="row row--between" style={{ marginBottom: 12 }}>
+                  <div className="row row--between" style={{ marginBottom: 12, gap: 10, flexWrap: 'wrap' }}>
                     <h2 className="display" style={{ fontSize: '1.3rem' }}>
-                      최근 수업 기록
+                      수업 라이브 보드
                     </h2>
-                    <span className="tiny muted">교사용 원점수 포함</span>
+                    <div className="row" style={{ gap: 6 }}>
+                      <Badge tone={live ? 'teal' : 'muted'}>{live ? '실시간 연결' : '연결 중'}</Badge>
+                      {(['all', 'active', 'done'] as const).map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className={`btn btn--sm${filter === value ? ' btn--primary' : ''}`}
+                          onClick={() => setFilter(value)}
+                        >
+                          {value === 'all' ? '전체' : value === 'active' ? '진행 중' : '완료'}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  {sessions.length === 0 ? (
+                  {visibleSessions.length === 0 ? (
                     <EmptyState
                       icon={<Icon name="chart" width={26} height={26} />}
-                      title="아직 학생 세션이 없어요"
+                      title={filter === 'active' ? '지금 진행 중인 수업이 없어요' : '아직 학생 세션이 없어요'}
                     >
                       학생이 학급 코드로 입장해 첫 수업을 시작하면 이곳에 기록이 쌓여요.
                     </EmptyState>
@@ -192,24 +242,32 @@ export function TeacherDashboard() {
                             <th>학생</th>
                             <th>수업</th>
                             <th>상태</th>
-                            <th>시작</th>
+                            <th>설명</th>
+                            <th>마지막 활동</th>
                             <th>이해도</th>
-                            <th>리포트</th>
+                            <th>확인</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {sessions.map((session) => {
+                          {visibleSessions.map((session) => {
                             const after = session.understanding?.after;
+                            const needsReview =
+                              (session.flags?.includes('ai_fallback') || session.provisional) &&
+                              !session.teacherReview?.approved;
                             return (
                               <tr key={session.id}>
                                 <td>{session.studentLabel}</td>
                                 <td>{titleById.get(session.scenarioId) ?? '수업'}</td>
                                 <td>
-                                  <Badge tone={session.status === 'report' ? 'teal' : 'sun'}>
-                                    {sessionStatusLabel(session.status)}
-                                  </Badge>
+                                  <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                                    <Badge tone={session.status === 'report' ? 'teal' : 'sun'}>
+                                      {sessionStatusLabel(session.status)}
+                                    </Badge>
+                                    {needsReview && <Badge tone="coral">잠정</Badge>}
+                                  </div>
                                 </td>
-                                <td className="tiny muted">{dateLabel(session.startedAt)}</td>
+                                <td className="num">{session.turnCount ?? 0}/8</td>
+                                <td className="tiny muted">{dateLabel(session.updatedAt ?? session.startedAt)}</td>
                                 <td className="num">
                                   {typeof after === 'number' ? `${after} · ${scoreBand(after).stars}단계` : '—'}
                                 </td>
@@ -305,6 +363,10 @@ export function TeacherDashboard() {
                     )}
                   </PaperCard>
                 </div>
+              </div>
+
+              <div style={{ marginTop: 18 }}>
+                <ClassInsights sessions={sessions} titleById={titleById} />
               </div>
             </>
           )}

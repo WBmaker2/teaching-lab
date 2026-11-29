@@ -160,6 +160,9 @@ export function SiteFooter({ teacher = false }: { teacher?: boolean }) {
               <Link className="link-button" to={teacher ? '/teacher' : '/login'}>
                 {teacher ? '대시보드' : '교사 로그인'}
               </Link>
+              <Link className="link-button" to="/privacy">
+                개인정보
+              </Link>
               <span className="tiny">개인정보는 필요한 만큼만 모아요.</span>
             </div>
           </div>

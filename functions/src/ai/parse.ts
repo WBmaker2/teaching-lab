@@ -66,6 +66,18 @@ function expandedTokens(maxTokens: number): number {
   return Math.min(Math.max(maxTokens * 2, 1200), 8000);
 }
 
+function remainingMs(deadlineAt?: number): number | undefined {
+  if (!deadlineAt) return undefined;
+  return deadlineAt - Date.now();
+}
+
+function assertTimeLeft(deadlineAt?: number, requestId?: string): void {
+  const remaining = remainingMs(deadlineAt);
+  if (remaining !== undefined && remaining < 2_000) {
+    throw appError('AI_UNAVAILABLE', 'AI 응답 시간이 부족해요. 잠시 뒤 다시 시도해 주세요.', requestId);
+  }
+}
+
 async function callWithEmptyRetry(args: {
   messages: ChatMessage[];
   sessionId: string;
@@ -74,14 +86,19 @@ async function callWithEmptyRetry(args: {
   temperature?: number;
   maxTokens: number;
   usageContext?: AiUsageContext;
+  deadlineAt?: number;
 }): Promise<string> {
+  const timeoutMs = Math.min(45_000, remainingMs(args.deadlineAt) ?? 45_000);
   try {
-    const result = await callOpenCode(args);
+    const result = await callOpenCode({ ...args, timeoutMs });
     return result.text;
   } catch (error) {
     if (!isRetryableEmpty(error)) throw error;
+    assertTimeLeft(args.deadlineAt, args.requestId);
+    const retryTimeout = Math.min(45_000, remainingMs(args.deadlineAt) ?? 45_000);
     const result = await callOpenCode({
       ...args,
+      timeoutMs: retryTimeout,
       messages: [
         ...args.messages,
         { role: 'user', content: '이전 응답이 비었습니다. 설명 없이 요청한 JSON만 다시 출력하세요.' },
@@ -102,6 +119,8 @@ export async function callStructured<T>(args: {
   temperature?: number;
   maxTokens?: number;
   usageContext?: AiUsageContext;
+  /** epoch ms. 이 시각을 넘으면 새 호출을 시작하지 않는다. */
+  deadlineAt?: number;
 }): Promise<T> {
   const maxTokens = args.maxTokens ?? 800;
   let lastText = await callWithEmptyRetry({ ...args, maxTokens });
@@ -132,6 +151,7 @@ export async function callStructured<T>(args: {
             ? '이전 응답이 JSON 스키마에 맞지 않았습니다. 설명 없이 요청한 JSON만 다시 출력하세요.'
             : 'JSON 형식을 다시 확인하세요. 코드 블록·설명·주석 없이 스키마에 맞는 JSON 객체 하나만 출력하세요.',
       });
+      assertTimeLeft(args.deadlineAt, args.requestId);
       const repaired = await callOpenCode({
         messages: repairMessages,
         sessionId: args.sessionId,
@@ -140,6 +160,8 @@ export async function callStructured<T>(args: {
         maxTokens: expandedTokens(maxTokens),
         requestId: args.requestId,
         usageContext: args.usageContext,
+        timeoutMs: Math.min(45_000, remainingMs(args.deadlineAt) ?? 45_000),
+        deadlineAt: args.deadlineAt,
       });
       lastText = repaired.text;
     }

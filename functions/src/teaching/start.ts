@@ -8,6 +8,7 @@ import { AI_OPTIONS } from '../shared/options';
 import { parseInput, teachingStartSchema } from '../shared/validate';
 import { failCallable } from '../shared/callable';
 import { mockHaniIntro } from '../ai/mock';
+import { isMockMode } from '../ai/opencode';
 import {
   INITIAL_UNDERSTANDING,
   INTRO_STEPS,
@@ -16,7 +17,36 @@ import {
   type TeachingScenario,
   type TeachingSession,
 } from '../../../shared/contracts/teaching';
+import { baselineFromSelfRating } from '../../../shared/scoring';
 import type { TeachingStartRequest, TeachingStartResponse } from '../../../shared/contracts/classroom';
+
+function scenarioIsOpen(scenario: TeachingScenario, now = Date.now()): boolean {
+  const from = scenario.availableFrom ? Date.parse(scenario.availableFrom) : NaN;
+  const until = scenario.availableUntil ? Date.parse(scenario.availableUntil) : NaN;
+  if (Number.isFinite(from) && now < from) return false;
+  if (Number.isFinite(until) && now > until) return false;
+  return true;
+}
+
+async function memoryForStudent(uid: string, scenario: TeachingScenario): Promise<string | null> {
+  try {
+    const snap = await db
+      .collection('teachingSessions')
+      .where('studentUid', '==', uid)
+      .orderBy('startedAt', 'desc')
+      .limit(5)
+      .get();
+    const previous = snap.docs
+      .map((doc) => doc.data() as TeachingSession)
+      .find((session) => session.status === 'report' && session.report && session.scenarioId !== scenario.id);
+    if (!previous?.report) return null;
+    const strength = previous.report.strengths[0] ?? previous.report.haniNote;
+    const title = previous.scenarioSnapshot?.title ?? '지난 수업';
+    return `지난번 ‘${title}’에서 네가 가르쳐 준 걸 기억해. ${strength}`.slice(0, 240);
+  } catch {
+    return null;
+  }
+}
 
 export const teachingStart = onCall(
   { ...AI_OPTIONS, timeoutSeconds: 30 },
@@ -42,8 +72,15 @@ export const teachingStart = onCall(
       if (scenario.status !== 'published') {
         throw appError('FORBIDDEN', '아직 공개되지 않은 수업이에요.', requestId);
       }
+      if (!scenarioIsOpen(scenario)) {
+        throw appError('FORBIDDEN', '지금은 이 수업을 들을 수 있는 기간이 아니에요.', requestId);
+      }
 
-      const intro = mockHaniIntro(scenario);
+      const memory = await memoryForStudent(profile.uid, scenario);
+      const baseIntro = mockHaniIntro(scenario);
+      const intro = memory ? `${memory}\n\n${baseIntro}`.slice(0, 600) : baseIntro;
+      const before = input.selfRating ? baselineFromSelfRating(input.selfRating) : INITIAL_UNDERSTANDING;
+      const baselineSource = input.selfRating ? 'self' : 'default';
       const sessionRef = db.collection('teachingSessions').doc();
       const session: Omit<TeachingSession, 'id'> = {
         scenarioId: scenario.id,
@@ -53,13 +90,18 @@ export const teachingStart = onCall(
         status: 'teaching',
         turnCount: 0,
         startedAt: FieldValue.serverTimestamp(),
-        understanding: { before: INITIAL_UNDERSTANDING },
+        understanding: { before },
+        baselineSource,
         quiz: [],
         flags: [],
         promptVersion: scenario.promptVersion || PROMPT_VERSION,
         attempt: 1,
         retryOf: null,
         retrySessionId: null,
+        scenarioSnapshot: { ...scenario, version: scenario.version ?? 1 },
+        scenarioVersion: scenario.version ?? 1,
+        aiMode: isMockMode() ? 'mock' : 'live',
+        ...(memory ? { haniMemory: memory } : {}),
         ...(profile.preview ? { preview: true } : {}),
       };
 
@@ -90,8 +132,11 @@ export const teachingStart = onCall(
           keyConcepts: scenario.keyConcepts.map((concept) => ({ id: concept.id, label: concept.label })),
           misconception: scenario.misconceptions[0]?.statement ?? '',
           introSteps: INTRO_STEPS,
+          version: scenario.version ?? 1,
         },
         turnLimit: TURN_LIMITS,
+        baseline: before,
+        ...(memory ? { memory } : {}),
       };
     } catch (error) {
       failCallable(error, { fn: 'teachingStart', requestId, uid, startedAt });

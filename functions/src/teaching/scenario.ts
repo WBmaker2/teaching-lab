@@ -84,7 +84,10 @@ const scenarioSchema = z.object({
   }),
   introMessage: z.string().trim().max(300).optional(),
   estimatedMinutes: z.number().int().min(5).max(60).optional(),
-  status: z.enum(['draft', 'published']).optional(),
+  availableFrom: z.string().trim().max(40).nullable().optional(),
+  availableUntil: z.string().trim().max(40).nullable().optional(),
+  transferQuestion: checkQuestionSchema.nullable().optional(),
+  status: z.enum(['draft', 'published', 'archived']).optional(),
 });
 
 function assertUniqueIds(data: z.infer<typeof scenarioSchema>) {
@@ -92,10 +95,24 @@ function assertUniqueIds(data: z.infer<typeof scenarioSchema>) {
     ...data.keyConcepts.map((item) => `c:${item.id}`),
     ...data.misconceptions.map((item) => `m:${item.id}`),
     ...data.checkQuestions.map((item) => `q:${item.id}`),
+    ...(data.transferQuestion ? [`t:${data.transferQuestion.id}`] : []),
   ];
   if (new Set(ids).size !== ids.length) {
     throw appError('INVALID_INPUT', '개념·오개념·문항 ID가 중복되었어요.');
   }
+}
+
+async function hasRecentActiveSessions(scenarioId: string): Promise<boolean> {
+  const cutoff = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  const snap = await db
+    .collection('teachingSessions')
+    .where('scenarioId', '==', scenarioId)
+    .where('status', '==', 'teaching')
+    .where('startedAt', '>', cutoff)
+    .orderBy('startedAt', 'desc')
+    .limit(1)
+    .get();
+  return !snap.empty;
 }
 
 export const scenarioSave = onCall(
@@ -113,6 +130,14 @@ export const scenarioSave = onCall(
 
       const input = parseInput(scenarioSchema, request.data) as ScenarioSaveRequest;
       assertUniqueIds(input);
+      for (const value of [input.availableFrom, input.availableUntil]) {
+        if (value && Number.isNaN(Date.parse(value))) {
+          throw appError('INVALID_INPUT', '공개 기간 날짜를 다시 확인해 주세요.', requestId);
+        }
+      }
+      if (input.availableFrom && input.availableUntil && Date.parse(input.availableFrom) >= Date.parse(input.availableUntil)) {
+        throw appError('INVALID_INPUT', '공개 마감은 공개 시작보다 늦어야 해요.', requestId);
+      }
 
       const status = input.status ?? 'draft';
       if (status === 'published' && input.checkQuestions.length !== 3) {
@@ -134,6 +159,13 @@ export const scenarioSave = onCall(
         existing = { ...(snap.data() as Omit<TeachingScenario, 'id'>), id: snap.id };
         if (existing.classroomId !== profile.classroomId) {
           throw appError('FORBIDDEN', undefined, requestId);
+        }
+        if (existing.status === 'published' && (await hasRecentActiveSessions(input.id))) {
+          throw appError(
+            'INVALID_INPUT',
+            '지금 이 수업을 듣는 학생이 있어요. 수업이 끝난 뒤 수정하거나, 시나리오를 복제해 새로 공개해 주세요.',
+            requestId,
+          );
         }
       } else {
         ref = db.collection('teachingScenarios').doc();
@@ -167,6 +199,11 @@ export const scenarioSave = onCall(
         persona: input.persona,
         ...(input.introMessage ? { introMessage: input.introMessage } : {}),
         estimatedMinutes: input.estimatedMinutes ?? existing?.estimatedMinutes ?? 20,
+        availableFrom: input.availableFrom !== undefined ? input.availableFrom : existing?.availableFrom ?? null,
+        availableUntil: input.availableUntil !== undefined ? input.availableUntil : existing?.availableUntil ?? null,
+        transferQuestion: input.transferQuestion !== undefined ? input.transferQuestion : existing?.transferQuestion ?? null,
+        version: (existing?.version ?? 0) + 1,
+        sourceTemplateId: existing?.sourceTemplateId ?? null,
         classroomId: profile.classroomId,
         teacherId: existing?.teacherId ?? profile.uid,
         status,

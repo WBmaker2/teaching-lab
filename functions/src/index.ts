@@ -6,6 +6,19 @@ import { teachingReply } from './teaching/reply';
 import { teachingFinish } from './teaching/finish';
 import { teachingRetry } from './teaching/retry';
 import { scenarioSave } from './teaching/scenario';
+import {
+  lessonTemplateCopy,
+  scenarioArchive,
+  scenarioDuplicate,
+  scenarioShareCreate,
+  scenarioShareImport,
+} from './teaching/scenarioActions';
+import {
+  saveRetentionAnswer,
+  saveStudentReflection,
+  saveTransferAnswer,
+  teacherReviewSave,
+} from './teaching/learningEvidence';
 import { scenarioDraft } from './teaching/scenarioDraft';
 import { scenarioQuizDraft } from './teaching/scenarioQuizDraft';
 import { saveTeacherNote } from './teaching/teacherNote';
@@ -18,6 +31,10 @@ import { factoryToScenario } from './factory/toScenario';
 import { deleteSession } from './teaching/delete';
 import { previewCreate } from './teaching/preview';
 import { cleanupOldSessions } from './maintenance/cleanup';
+import { teacherUsageSummary } from './teacher/usage';
+import { aiHealthCheck } from './teacher/aiHealth';
+import { logClientError } from './shared/clientError';
+import { requestDataDeletion } from './privacy/dataDeletion';
 
 export {
   joinClass,
@@ -28,6 +45,15 @@ export {
   teachingFinish,
   teachingRetry,
   scenarioSave,
+  scenarioDuplicate,
+  scenarioArchive,
+  scenarioShareCreate,
+  scenarioShareImport,
+  lessonTemplateCopy,
+  teacherReviewSave,
+  saveStudentReflection,
+  saveTransferAnswer,
+  saveRetentionAnswer,
   scenarioDraft,
   scenarioQuizDraft,
   saveTeacherNote,
@@ -40,4 +66,8 @@ export {
   deleteSession,
   previewCreate,
   cleanupOldSessions,
+  teacherUsageSummary,
+  aiHealthCheck,
+  logClientError,
+  requestDataDeletion,
 };

@@ -30,6 +30,10 @@ interface CallOptions {
   /** false면 JSON 모드 없이 일반 텍스트로 응답받는다. (이미지 OCR 등) */
   jsonMode?: boolean;
   usageContext?: AiUsageContext;
+  /** 한 번의 HTTP 호출에 허용할 시간. 기본 45초, 함수 deadline에 맞춰 줄인다. */
+  timeoutMs?: number;
+  /** epoch ms. 재시도를 포함한 전체 호출이 이 시각을 넘지 않게 한다. */
+  deadlineAt?: number;
 }
 
 /**
@@ -45,6 +49,8 @@ export async function callOpenCode({
   requestId,
   jsonMode = true,
   usageContext,
+  timeoutMs = 45_000,
+  deadlineAt,
 }: CallOptions): Promise<{ text: string; usage?: unknown }> {
   const body = {
     model: MODEL,
@@ -56,6 +62,11 @@ export async function callOpenCode({
   };
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const remaining = deadlineAt ? deadlineAt - Date.now() : undefined;
+    if (remaining !== undefined && remaining < 1_000) {
+      throw appError('AI_UNAVAILABLE', undefined, requestId);
+    }
+    const callTimeout = Math.max(1_000, Math.min(timeoutMs, remaining ?? timeoutMs, 45_000));
     let res: Response;
     try {
       res = await fetch(`${BASE_URL}/v1/chat/completions`, {
@@ -67,7 +78,7 @@ export async function callOpenCode({
           'x-opencode-session': sessionId,
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(45_000),
+        signal: AbortSignal.timeout(callTimeout),
       });
     } catch {
       if (attempt === 0) {

@@ -131,7 +131,7 @@ export const factoryGenerate = onCall(
             effort: 'high',
             temperature: 0.4,
             maxTokens: 8000,
-            usageContext: { uid: profile.uid, kind: 'teacher', feature: 'factory_generate' },
+            usageContext: { uid: profile.uid, kind: 'teacher', feature: 'factory_generate', classroomId: profile.classroomId ?? undefined },
           });
           rawQuestions = parsed.questions.map((item) =>
             normalizeGeneratedQuestion({

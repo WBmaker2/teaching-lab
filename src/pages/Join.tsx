@@ -27,6 +27,7 @@ export function Join() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
   const [notice, setNotice] = useState('');
+  const [consent, setConsent] = useState(false);
 
   const isTeacher = profile?.role === 'teacher' || profile?.role === 'admin';
   const alreadyJoined = profile?.role === 'student' && Boolean(profile.classroomId);
@@ -46,6 +47,10 @@ export function Join() {
       setNotice('별명은 한글·영문·숫자로 2~10글자까지 쓸 수 있어요.');
       return;
     }
+    if (!consent) {
+      setNotice('개인정보 수집·이용 안내를 확인하고 동의해 주세요.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -55,7 +60,7 @@ export function Join() {
       if (!auth.currentUser) {
         await signInAnonymously(auth);
       }
-      await api.joinClass({ code: normalizedCode, nickname: normalizedNickname });
+      await api.joinClass({ code: normalizedCode, nickname: normalizedNickname, consent });
       await refreshProfile();
       navigate(from || '/student', { replace: true });
     } catch (caught) {
@@ -177,6 +182,19 @@ export function Join() {
                           실명 대신 별명을 써요. 같은 학급에서 같은 별명은 쓸 수 없어요.
                         </span>
                       </div>
+                      <label className="consent-check">
+                        <input
+                          type="checkbox"
+                          checked={consent}
+                          onChange={(event) => setConsent(event.target.checked)}
+                        />
+                        <span>
+                          <Link to="/privacy" className="link-button" target="_blank" rel="noreferrer">
+                            개인정보 수집·이용 안내
+                          </Link>
+                          를 확인했고, 수업 기록 저장에 동의해요.
+                        </span>
+                      </label>
                       <StickerButton
                         type="submit"
                         variant="primary"
@@ -184,6 +202,7 @@ export function Join() {
                         block
                         pulse
                         loading={submitting}
+                        disabled={!consent}
                         iconAfter="arrow-right"
                       >
                         {submitting ? '입장하는 중' : '수업 입장하기'}

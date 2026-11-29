@@ -21,6 +21,7 @@ export function LessonIntro() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AppError | null>(null);
   const [starting, setStarting] = useState(false);
+  const [selfRating, setSelfRating] = useState<0 | 1 | 2 | 3>(0);
 
   useEffect(() => {
     if (!scenarioId) return;
@@ -38,6 +39,13 @@ export function LessonIntro() {
           setError(new AppError({ code: 'FORBIDDEN', message: '우리 학급에 공개된 수업이 아니에요.' }));
           return;
         }
+        const now = Date.now();
+        const from = data.availableFrom ? Date.parse(data.availableFrom) : NaN;
+        const until = data.availableUntil ? Date.parse(data.availableUntil) : NaN;
+        if ((Number.isFinite(from) && now < from) || (Number.isFinite(until) && now > until)) {
+          setError(new AppError({ code: 'FORBIDDEN', message: '지금은 이 수업을 들을 수 있는 기간이 아니에요.' }));
+          return;
+        }
         setScenario(data);
       })
       .catch(() => {
@@ -53,10 +61,14 @@ export function LessonIntro() {
 
   async function handleStart() {
     if (!scenario) return;
+    if (!selfRating) {
+      setError(new AppError({ code: 'INVALID_INPUT', message: '먼저 내가 얼마나 알고 있는지 골라 주세요.' }));
+      return;
+    }
     setStarting(true);
     setError(null);
     try {
-      const result = await api.teachingStart({ scenarioId: scenario.id });
+      const result = await api.teachingStart({ scenarioId: scenario.id, selfRating });
       navigate(`/student/session/${result.sessionId}`, { replace: true });
     } catch (caught) {
       setError(toAppError(caught));
@@ -156,6 +168,32 @@ export function LessonIntro() {
                 </div>
               </div>
 
+              <div className="self-check">
+                <div className="self-check__head">
+                  <strong>설명하기 전, 내 이해도는?</strong>
+                  <span className="tiny muted">수업 뒤 성장을 비교하는 데 써요.</span>
+                </div>
+                <div className="self-check__options" role="radiogroup" aria-label="수업 전 자기 이해도">
+                  {[
+                    { value: 1 as const, label: '처음 들어요', hint: '오늘 처음 배워요' },
+                    { value: 2 as const, label: '조금 알아요', hint: '들어 본 적 있어요' },
+                    { value: 3 as const, label: '설명할 수 있어요', hint: '친구에게 말할 수 있어요' },
+                  ].map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={`self-check__option${selfRating === option.value ? ' is-selected' : ''}`}
+                      onClick={() => setSelfRating(option.value)}
+                      role="radio"
+                      aria-checked={selfRating === option.value}
+                    >
+                      <strong>{option.label}</strong>
+                      <span className="tiny muted">{option.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {error && (
                 <div style={{ marginBottom: 14 }}>
                   <Alert requestId={error.requestId}>{error.message}</Alert>
@@ -170,6 +208,7 @@ export function LessonIntro() {
                 pulse
                 loading={starting}
                 onClick={handleStart}
+                disabled={!selfRating}
                 iconAfter="arrow-right"
               >
                 {starting ? '하니를 만나는 중' : '설명 시작하기'}

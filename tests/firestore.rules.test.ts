@@ -173,4 +173,11 @@ describe('Firestore 보안 규칙', () => {
     await assertSucceeds(getDoc(doc(teacher1, 'questionBanks/bank1')));
     await assertFails(getDoc(doc(student1, 'questionBanks/bank1')));
   });
+
+  it('오류·공유 코드·삭제 요청은 클라이언트가 읽지 못한다', async () => {
+    const teacher1 = testEnv.authenticatedContext('teacher1').firestore();
+    await assertFails(getDoc(doc(teacher1, 'clientErrors/error1')));
+    await assertFails(getDoc(doc(teacher1, 'scenarioShares/ABC123')));
+    await assertFails(getDoc(doc(teacher1, 'dataDeletionRequests/req1')));
+  });
 });

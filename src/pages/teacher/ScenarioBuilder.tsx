@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { SiteFooter, SiteHeader } from '../../components/layout/SiteShell';
@@ -55,6 +55,9 @@ interface Draft {
   estimatedMinutes: number;
   personaMode: PersonaMode;
   introMessage: string;
+  availableFrom: string;
+  availableUntil: string;
+  transferQuestion: QuestionDraft | null;
   concepts: ConceptDraft[];
   misconceptions: MisconceptionDraft[];
   questions: QuestionDraft[];
@@ -100,6 +103,9 @@ function defaultDraft(): Draft {
     estimatedMinutes: 20,
     personaMode: 'peer',
     introMessage: '',
+    availableFrom: '',
+    availableUntil: '',
+    transferQuestion: null,
     concepts: [newConcept(1)],
     misconceptions: [newMisconception(1)],
     questions: [newQuestion('choice', 1), newQuestion('ox', 2), newQuestion('short', 3)],
@@ -131,6 +137,20 @@ function listFromText(text: string): string[] {
 
 function listFromComma(text: string): string[] {
   return text.split(',').map((item) => item.trim()).filter(Boolean);
+}
+
+function toLocalInput(value?: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (number: number) => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function toIso(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 function isQuestionComplete(question: QuestionDraft): boolean {
@@ -167,9 +187,24 @@ export function ScenarioBuilder() {
   const [error, setError] = useState<AppError | null>(null);
   const [message, setMessage] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const hydratedRef = useRef(false);
+  const cleanDraftRef = useRef(JSON.stringify(defaultDraft()));
+  const draftKey = `teaching-lab-scenario-draft-${scenarioId ?? 'new'}`;
 
   useEffect(() => {
     if (isNew) {
+      const saved = window.localStorage.getItem('teaching-lab-scenario-draft-new');
+      if (saved) {
+        try {
+          const restored = { ...defaultDraft(), ...(JSON.parse(saved) as Draft) };
+          setDraft(restored);
+          cleanDraftRef.current = JSON.stringify(restored);
+          setMessage('이 기기에 자동 저장된 초안을 불러왔어요.');
+        } catch {
+          window.localStorage.removeItem('teaching-lab-scenario-draft-new');
+        }
+      }
       setLoading(false);
       return;
     }
@@ -194,7 +229,7 @@ export function ScenarioBuilder() {
         const matchedStandard = loadedStandards.find((code) =>
           findCurriculumStandard(data.grade, data.subject, code),
         );
-        setDraft({
+        const loadedDraft: Draft = {
           title: data.title,
           grade: data.grade,
           subject: data.subject as Subject,
@@ -204,6 +239,14 @@ export function ScenarioBuilder() {
           estimatedMinutes: data.estimatedMinutes ?? 20,
           personaMode: data.persona.mode,
           introMessage: data.introMessage ?? '',
+          availableFrom: toLocalInput(data.availableFrom),
+          availableUntil: toLocalInput(data.availableUntil),
+          transferQuestion: data.transferQuestion
+            ? {
+                ...data.transferQuestion,
+                acceptableAnswersText: data.transferQuestion.acceptableAnswers.join(', '),
+              }
+            : null,
           concepts: data.keyConcepts.map((concept) => ({
             id: concept.id,
             label: concept.label,
@@ -220,7 +263,9 @@ export function ScenarioBuilder() {
             ...question,
             acceptableAnswersText: question.acceptableAnswers.join(', '),
           })),
-        });
+        };
+        setDraft(loadedDraft);
+        cleanDraftRef.current = JSON.stringify(loadedDraft);
       })
       .catch(() => {
         if (active) setLoadError('시나리오를 불러오지 못했어요.');
@@ -232,6 +277,35 @@ export function ScenarioBuilder() {
       active = false;
     };
   }, [isNew, routeId, profile?.classroomId]);
+
+  useEffect(() => {
+    if (!loading && !hydratedRef.current) hydratedRef.current = true;
+  }, [loading]);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    const serialized = JSON.stringify(draft);
+    if (serialized === cleanDraftRef.current) {
+      setDirty(false);
+      return;
+    }
+    setDirty(true);
+    try {
+      window.localStorage.setItem(draftKey, serialized);
+    } catch {
+      // 저장 공간이 부족하면 조용히 넘어간다.
+    }
+  }, [draft, draftKey]);
+
+  useEffect(() => {
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      if (!dirty) return;
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
 
   function update<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((previous) => ({ ...previous, [key]: value }));
@@ -460,6 +534,14 @@ export function ScenarioBuilder() {
     }));
   }
 
+  function updateTransfer(patch: Partial<QuestionDraft>) {
+    setDraft((previous) =>
+      previous.transferQuestion
+        ? { ...previous, transferQuestion: { ...previous.transferQuestion, ...patch } }
+        : previous,
+    );
+  }
+
   function changeQuestionKind(index: number, kind: QuizKind) {
     setDraft((previous) => ({
       ...previous,
@@ -526,6 +608,21 @@ export function ScenarioBuilder() {
         };
       });
 
+    const transferQuestion = draft.transferQuestion && isQuestionComplete(draft.transferQuestion)
+      ? (() => {
+          const question = draft.transferQuestion!;
+          const { acceptableAnswersText, answerText, answerIndex: _answerIndex, ...base } = question;
+          return {
+            ...base,
+            text: question.text.trim(),
+            options: [],
+            ...(answerText?.trim() ? { answerText: answerText.trim() } : {}),
+            acceptableAnswers: listFromComma(acceptableAnswersText ?? question.acceptableAnswers.join(', ')),
+            explanation: question.explanation.trim(),
+          };
+        })()
+      : null;
+
     return {
       ...(scenarioId ? { id: scenarioId } : {}),
       title: draft.title.trim(),
@@ -536,9 +633,12 @@ export function ScenarioBuilder() {
       keyConcepts: concepts,
       misconceptions,
       checkQuestions: questions,
+      transferQuestion,
       persona: { name: '하니', mode: draft.personaMode, tone: TONE },
       ...(draft.introMessage.trim() ? { introMessage: draft.introMessage.trim() } : {}),
       estimatedMinutes: draft.estimatedMinutes,
+      availableFrom: toIso(draft.availableFrom),
+      availableUntil: toIso(draft.availableUntil),
       status: nextStatus,
     };
   }
@@ -593,6 +693,9 @@ export function ScenarioBuilder() {
     if (draft.questions.some((question) => !isQuestionComplete(question))) {
       return '쪽지시험 3문항의 발문·정답·해설을 모두 채워 주세요.';
     }
+    if (draft.availableFrom && draft.availableUntil && new Date(draft.availableFrom) >= new Date(draft.availableUntil)) {
+      return '공개 마감은 공개 시작보다 늦어야 해요.';
+    }
     return null;
   }
 
@@ -619,6 +722,10 @@ export function ScenarioBuilder() {
         setScenarioId(result.scenarioId);
         navigate(`/teacher/scenarios/${result.scenarioId}`, { replace: true });
       }
+      cleanDraftRef.current = JSON.stringify(draft);
+      setDirty(false);
+      window.localStorage.removeItem(draftKey);
+      window.localStorage.removeItem('teaching-lab-scenario-draft-new');
       if (nextStatus === 'published') {
         setPreviewError('');
         setPublishModalOpen(true);
@@ -675,6 +782,9 @@ export function ScenarioBuilder() {
             <div className="row" style={{ gap: 8 }}>
               <Badge tone={status === 'published' ? 'teal' : 'muted'}>
                 {status === 'published' ? '공개 중' : '초안'}
+              </Badge>
+              <Badge tone={dirty ? 'sun' : 'teal'}>
+                {dirty ? '이 기기에 자동 저장됨' : scenarioId ? '저장됨' : '새 초안'}
               </Badge>
               <button
                 type="button"
@@ -1279,10 +1389,88 @@ export function ScenarioBuilder() {
                   />
                 </div>
 
+                <div className="builder-grid">
+                  <div className="field">
+                    <label htmlFor="available-from">공개 시작 (선택)</label>
+                    <input
+                      id="available-from"
+                      className="input"
+                      type="datetime-local"
+                      value={draft.availableFrom}
+                      onChange={(event) => update('availableFrom', event.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="available-until">공개 마감 (선택)</label>
+                    <input
+                      id="available-until"
+                      className="input"
+                      type="datetime-local"
+                      value={draft.availableUntil}
+                      onChange={(event) => update('availableUntil', event.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="field">
+                  <div className="row row--between">
+                    <label>전이 문항 (선택)</label>
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() =>
+                        update(
+                          'transferQuestion',
+                          draft.transferQuestion ? null : newQuestion('short', 4),
+                        )
+                      }
+                    >
+                      {draft.transferQuestion ? '전이 문항 빼기' : '전이 문항 추가'}
+                    </button>
+                  </div>
+                  {draft.transferQuestion ? (
+                    <div className="stack" style={{ gap: 8, marginTop: 6 }}>
+                      <input
+                        className="input"
+                        value={draft.transferQuestion.text}
+                        onChange={(event) => updateTransfer({ text: event.target.value })}
+                        placeholder="설명에 없는 새로운 상황을 묻는 문제"
+                        maxLength={300}
+                      />
+                      <input
+                        className="input"
+                        value={draft.transferQuestion.answerText ?? ''}
+                        onChange={(event) => updateTransfer({ answerText: event.target.value })}
+                        placeholder="정답"
+                        maxLength={80}
+                      />
+                      <input
+                        className="input"
+                        value={draft.transferQuestion.acceptableAnswersText ?? ''}
+                        onChange={(event) => updateTransfer({ acceptableAnswersText: event.target.value })}
+                        placeholder="허용 답안 (쉼표로 구분)"
+                        maxLength={200}
+                      />
+                      <input
+                        className="input"
+                        value={draft.transferQuestion.explanation}
+                        onChange={(event) => updateTransfer({ explanation: event.target.value })}
+                        placeholder="해설"
+                        maxLength={300}
+                      />
+                    </div>
+                  ) : (
+                    <p className="tiny muted" style={{ marginTop: 4 }}>
+                      수업 뒤 학생이 새로운 상황에 개념을 적용해 보는 문항이에요. 다음 날 복습에도 활용됩니다.
+                    </p>
+                  )}
+                </div>
+
                 <div className="alert alert--sun">
                   <span className="alert__icon" aria-hidden="true">i</span>
                   <div>
-                    공개하면 학생 홈에 바로 나타납니다. 공개한 뒤 ‘임시 저장’을 누르면 학생 홈에서 내려갑니다.
+                    공개 기간 안에 학생 홈에 나타납니다. 공개한 수업을 듣는 학생이 있는 동안에는 수정할 수 없어요.
+                    수정이 필요하면 복제해 새로 공개해 주세요.
                   </div>
                 </div>
 

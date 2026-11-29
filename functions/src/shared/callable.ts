@@ -10,12 +10,14 @@ export function failCallable(
     error instanceof HttpsError
       ? ((error.details as { appCode?: string } | undefined)?.appCode ?? String(error.code))
       : 'INTERNAL';
+  const detail = error instanceof Error ? error.message : String(error);
   logEvent({
     fn: context.fn,
     requestId: context.requestId,
     uid: context.uid,
     durationMs: Date.now() - context.startedAt,
     code,
+    meta: { detail: detail.slice(0, 300) },
   });
   if (error instanceof HttpsError) throw error;
   throw appError('INTERNAL', undefined, context.requestId);

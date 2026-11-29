@@ -1,7 +1,10 @@
 import type { TeachingScenario } from './teaching';
 
-export interface JoinClassRequest {  code: string;
+export interface JoinClassRequest {
+  code: string;
   nickname: string;
+  /** 개인정보 수집·이용 안내 확인. 신규 입장 시 true여야 한다. */
+  consent?: boolean;
 }
 
 export interface ClassroomSummary {
@@ -38,6 +41,8 @@ export interface TeacherSignInResponse {
 
 export interface TeachingStartRequest {
   scenarioId: string;
+  /** 1=처음 들어요, 2=조금 알아요, 3=설명할 수 있어요. 없으면 기존 15점 baseline. */
+  selfRating?: 1 | 2 | 3;
 }
 
 export interface TeachingStartResponse {
@@ -49,8 +54,11 @@ export interface TeachingStartResponse {
     keyConcepts: { id: string; label: string }[];
     misconception: string;
     introSteps: string[];
+    version?: number;
   };
   turnLimit: { min: number; max: number };
+  baseline?: number;
+  memory?: string;
 }
 
 export interface TeachingReplyRequest {

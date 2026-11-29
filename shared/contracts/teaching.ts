@@ -6,7 +6,7 @@
 
 export const TURN_LIMITS = { min: 4, max: 8 } as const;
 export const INITIAL_UNDERSTANDING = 15;
-export const PROMPT_VERSION = 'phase0.mock.v1';
+export const PROMPT_VERSION = 'teaching.v1';
 export const INTRO_STEPS = ['하니의 생각을 먼저 들어요', '내 말로 설명해요', '하니의 쪽지시험으로 확인해요'];
 
 export const SUBJECTS = ['국어', '수학', '사회', '과학', '영어'] as const;
@@ -72,6 +72,15 @@ export interface TeachingScenario {
   /** 학생에게 처음 보여 줄 하니의 말. 없으면 서버가 오개념으로 만든다. */
   introMessage?: string;
   estimatedMinutes?: number;
+  /** 공개 기간. ISO 문자열이며 없으면 즉시 공개·마감 없음으로 본다. */
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+  /** 리포트 뒤에 학생이 직접 풀어 보는 전이 문항. 하니 쪽지시험에는 넣지 않는다. */
+  transferQuestion?: CheckQuestion | null;
+  /** 시나리오를 저장할 때마다 증가한다. 세션은 시작 시점 버전을 보관한다. */
+  version?: number;
+  /** 라이브러리에서 복사한 경우 원본 템플릿 ID. */
+  sourceTemplateId?: string | null;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -102,11 +111,36 @@ export interface TeachingReport {
   understandingAfter: number;
   conceptScore: number;
   quizScore: number;
+  /** 근거 인용이 확인된 정답만 센 비율. */
+  groundedQuizScore?: number;
+  /** 개념을 적용해 맞힌 정답만 센 비율. */
+  conceptAppliedQuizScore?: number;
   clarityScore: number;
   strengths: string[];
   gaps: { conceptId: string; label: string; why: string }[];
   nextSteps: string[];
   haniNote: string;
+  /** AI 실패·mock 등으로 교사 확인이 필요한 잠정 결과. */
+  provisional?: boolean;
+  /** 사전 이해도 출처. */
+  baselineSource?: 'self' | 'default' | 'retry';
+}
+
+export interface TeacherReview {
+  approved: boolean;
+  reviewedAt?: string;
+  reviewerUid?: string;
+  comment?: string;
+  /** 교사가 수정한 개념별 수준. */
+  conceptLevels?: Record<string, 0 | 1 | 2>;
+  clarityScore?: number;
+  /** AI 평가와 교사 평가가 같은 개념 수준을 유지한 비율(0~100). */
+  aiAgreement?: number;
+}
+
+export interface StudentReflection {
+  text: string;
+  submittedAt?: string;
 }
 
 export interface HaniQuizResult {
@@ -118,6 +152,8 @@ export interface HaniQuizResult {
   usedQuote: string | null;
   grounded: boolean;
   correct: boolean;
+  /** grounded=직접 근거, concept=개념 적용, none=근거 없음. */
+  gradingBasis?: 'grounded' | 'concept' | 'none';
   confidence: 'high' | 'low';
   correctAnswer: string;
   explanation: string;
@@ -142,7 +178,9 @@ export interface TeachingSession {
   turnCount: number;
   startedAt?: unknown;
   finishedAt?: unknown;
+  updatedAt?: unknown;
   understanding: SessionUnderstanding;
+  baselineSource?: 'self' | 'default' | 'retry';
   quiz: HaniQuizResult[];
   report?: TeachingReport;
   /** 교사용 루브릭 근거. Phase 2 교사 리포트에서 사용한다. */
@@ -157,6 +195,26 @@ export interface TeachingSession {
   retrySessionId?: string | null;
   /** 교사 체험용 세션. 실제 학생 기록·대시보드 집계에서 제외한다. */
   preview?: boolean;
+  /** 수업 시작 시점의 시나리오 전체 스냅샷. 수업 중 교사 수정과 분리한다. */
+  scenarioSnapshot?: TeachingScenario;
+  scenarioVersion?: number;
+  /** 실제 AI 호출인지 mock인지. 운영에서 키가 빠진 상황을 조기에 발견한다. */
+  aiMode?: 'live' | 'mock';
+  /** AI 실패·mock으로 교사 확인이 필요한 결과. */
+  provisional?: boolean;
+  teacherReview?: TeacherReview;
+  reflection?: StudentReflection;
+  transferAnswer?: string;
+  /** 다음 날 복습(지연 평가)용 ISO 시각과 답변. */
+  reviewAt?: string;
+  retentionAnswer?: string;
+  retentionCorrect?: boolean;
+  retentionCompletedAt?: string;
+  /** 이전 수업에서 하니가 기억한 한 줄. */
+  haniMemory?: string;
+  /** 세션에 누적된 AI 사용량. */
+  aiCostUsd?: number;
+  aiCalls?: number;
 }
 
 export interface TeachingTurn {

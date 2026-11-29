@@ -169,7 +169,7 @@ export const scenarioDraft = onCall(
           effort: 'high',
           temperature: 0.5,
           maxTokens: 4000,
-          usageContext: { uid: profile.uid, kind: 'teacher', feature: 'scenario_draft' },
+          usageContext: { uid: profile.uid, kind: 'teacher', feature: 'scenario_draft', classroomId: profile.classroomId ?? undefined },
         });
         const result = normalize(input, parsed);
         logEvent({

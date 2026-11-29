@@ -125,6 +125,7 @@ async function evaluateExplanation(args: {
   sessionId: string;
   requestId: string;
   uid: string;
+  deadlineAt: number;
 }): Promise<TeachingEvaluation> {
   const { scenario, turns, sessionId, requestId, uid } = args;
   const studentTexts = studentTextsOf(turns);
@@ -149,7 +150,8 @@ async function evaluateExplanation(args: {
     effort: 'high',
     temperature: 0.2,
     maxTokens: 6000,
-    usageContext: { uid, kind: 'student', feature: 'teaching_evaluate' },
+    deadlineAt: args.deadlineAt,
+    usageContext: { uid, kind: 'student', feature: 'teaching_evaluate', classroomId: scenario.classroomId },
   });
 
   return normalizeEvaluation(parsed, scenario, studentTexts);
@@ -165,6 +167,7 @@ async function askHaniQuiz(args: {
   sessionId: string;
   requestId: string;
   uid: string;
+  deadlineAt: number;
 }): Promise<HaniQuizAnswerPayload> {
   const { scenario, turns, sessionId, requestId, uid } = args;
   const studentTexts = studentTextsOf(turns);
@@ -192,7 +195,13 @@ async function askHaniQuiz(args: {
     effort: 'low',
     temperature: 0.2,
     maxTokens: 4000,
-    usageContext: { uid, kind: 'student', feature: 'teaching_quiz' },
+    deadlineAt: args.deadlineAt,
+    usageContext: {
+      uid,
+      kind: 'student',
+      feature: 'teaching_quiz',
+      classroomId: scenario.classroomId,
+    },
   });
 
   let parsed = first;
@@ -223,7 +232,13 @@ async function askHaniQuiz(args: {
       effort: 'low',
       temperature: 0.1,
       maxTokens: 4000,
-      usageContext: { uid, kind: 'student', feature: 'teaching_quiz' },
+      deadlineAt: args.deadlineAt,
+      usageContext: {
+        uid,
+        kind: 'student',
+        feature: 'teaching_quiz',
+        classroomId: scenario.classroomId,
+      },
     });
     const retryById = new Map(retry.answers.map((item) => [item.questionId, item]));
     parsed = {
@@ -258,6 +273,7 @@ async function gradeShortAnswers(args: {
   sessionId: string;
   requestId: string;
   uid: string;
+  deadlineAt: number;
 }): Promise<HaniQuizResult[]> {
   const candidates = args.quiz.filter((item) => item.kind === 'short' && !item.correct);
   if (candidates.length === 0 || !args.evaluation.concepts.some((concept) => concept.level > 0)) {
@@ -298,7 +314,13 @@ async function gradeShortAnswers(args: {
       effort: 'low',
       temperature: 0.1,
       maxTokens: 2000,
-      usageContext: { uid: args.uid, kind: 'student', feature: 'teaching_quiz_grade' },
+      deadlineAt: args.deadlineAt,
+      usageContext: {
+        uid: args.uid,
+        kind: 'student',
+        feature: 'teaching_quiz_grade',
+        classroomId: args.scenario.classroomId,
+      },
     });
     const byId = new Map(parsed.results.map((result) => [result.questionId, result]));
     return args.quiz.map((item) =>
@@ -328,12 +350,17 @@ export const teachingFinish = onCall(
         throw appError('FORBIDDEN', undefined, requestId);
       }
 
-      const scenarioSnap = await db.doc(`teachingScenarios/${session.scenarioId}`).get();
-      if (!scenarioSnap.exists) throw appError('INVALID_INPUT', '수업 정보를 찾을 수 없어요.', requestId);
-      const scenario = {
-        ...(scenarioSnap.data() as Omit<TeachingScenario, 'id'>),
-        id: scenarioSnap.id,
-      } as TeachingScenario;
+      let scenario: TeachingScenario;
+      if (session.scenarioSnapshot) {
+        scenario = session.scenarioSnapshot;
+      } else {
+        const scenarioSnap = await db.doc(`teachingScenarios/${session.scenarioId}`).get();
+        if (!scenarioSnap.exists) throw appError('INVALID_INPUT', '수업 정보를 찾을 수 없어요.', requestId);
+        scenario = {
+          ...(scenarioSnap.data() as Omit<TeachingScenario, 'id'>),
+          id: scenarioSnap.id,
+        } as TeachingScenario;
+      }
 
       if (session.status === 'report' && session.report) {
         const before = Number(session.understanding?.before ?? INITIAL_UNDERSTANDING);
@@ -374,6 +401,7 @@ export const teachingFinish = onCall(
           sessionId: sessionRef.id,
           requestId,
           uid: profile.uid,
+          deadlineAt: startedAt + 160_000,
         }),
         askHaniQuiz({
           scenario,
@@ -381,6 +409,7 @@ export const teachingFinish = onCall(
           sessionId: sessionRef.id,
           requestId,
           uid: profile.uid,
+          deadlineAt: startedAt + 160_000,
         }),
       ] as const);
 
@@ -415,9 +444,12 @@ export const teachingFinish = onCall(
         sessionId: sessionRef.id,
         requestId,
         uid: profile.uid,
+        deadlineAt: startedAt + 160_000,
       });
       const before = Number(session.understanding?.before ?? INITIAL_UNDERSTANDING);
-      const report = buildReport({ scenario, evaluation, quiz, before });
+      const baselineSource = session.baselineSource ?? 'default';
+      const provisional = mock || aiFallback;
+      const report = buildReport({ scenario, evaluation, quiz, before, baselineSource, provisional });
 
       const response: TeachingFinishResponse = {
         report,
@@ -466,7 +498,11 @@ export const teachingFinish = onCall(
           finishedAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
           evaluation,
+          provisional,
+          aiMode: mock ? 'mock' : 'live',
+          reviewAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
           ...(aiFallback ? { flags: FieldValue.arrayUnion('ai_fallback') } : {}),
+          ...(mock ? { flags: FieldValue.arrayUnion('mock_ai') } : {}),
         });
         return response;
       });

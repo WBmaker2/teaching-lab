@@ -9,6 +9,8 @@ export interface AiUsageContext {
   uid: string;
   kind: AiUsageKind;
   feature: string;
+  /** 학급 단위 사용량 대시보드에 쓴다. */
+  classroomId?: string;
 }
 
 export interface AiUsageInfo {
@@ -83,6 +85,40 @@ export async function recordAiUsage(args: AiUsageContext & {
     },
     { merge: true },
   );
+
+  // 학급·세션별 원가를 나중에 집계할 수 있도록 이벤트를 남긴다.
+  await db.collection('aiUsageEvents').add({
+    uid: args.uid,
+    classroomId: args.classroomId ?? null,
+    feature: args.feature,
+    kind: args.kind,
+    sessionId: args.sessionId,
+    model: args.model,
+    promptTokens: usage.promptTokens,
+    completionTokens: usage.completionTokens,
+    costUsd: usage.costUsd,
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+  });
+
+  const teachingSessionId = args.sessionId.startsWith('teachingSessions/')
+    ? args.sessionId.slice('teachingSessions/'.length)
+    : args.sessionId;
+  if (
+    !teachingSessionId.startsWith('factory-') &&
+    !teachingSessionId.startsWith('scenario-') &&
+    !teachingSessionId.startsWith('ai-health-') &&
+    !teachingSessionId.startsWith('preview')
+  ) {
+    try {
+      await db.doc(`teachingSessions/${teachingSessionId}`).update({
+        aiCostUsd: FieldValue.increment(usage.costUsd),
+        aiCalls: FieldValue.increment(1),
+      });
+    } catch {
+      // 수업 세션이 아닌 호출(문제 생성 등)은 무시한다.
+    }
+  }
 
   const budgetRef = db.doc('system/aiBudget');
   await db.runTransaction(async (tx) => {

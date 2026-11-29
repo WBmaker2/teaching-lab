@@ -79,6 +79,25 @@ export function quizScoreOf(results: QuizGradingInput[]): number {
   return Math.round((earned / results.length) * 100);
 }
 
+/** 직접 근거가 확인된 정답만 센 비율. */
+export function groundedQuizScoreOf(results: QuizGradingInput[]): number {
+  if (results.length === 0) return 0;
+  const earned = results.filter((r) => r.correct && r.grounded).length;
+  return Math.round((earned / results.length) * 100);
+}
+
+/** 개념을 적용해 맞힌 정답만 센 비율. */
+export function conceptAppliedQuizScoreOf(results: QuizGradingInput[]): number {
+  if (results.length === 0) return 0;
+  const earned = results.filter((r) => r.correct && !r.grounded).length;
+  return Math.round((earned / results.length) * 100);
+}
+
+/** 학생 자기진단(1~3)을 사전 이해도로 바꾼다. */
+export function baselineFromSelfRating(rating: 1 | 2 | 3): number {
+  return rating === 1 ? 10 : rating === 2 ? 30 : 50;
+}
+
 export function conceptScoreOf(concepts: Pick<ConceptEvaluation, 'level'>[]): number {
   if (concepts.length === 0) return 0;
   const total = concepts.reduce((sum, c) => sum + (c.level / 2) * 100, 0);
