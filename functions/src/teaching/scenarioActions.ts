@@ -43,6 +43,7 @@ function cloneScenario(
   const conceptIds = new Set<string>();
   const misconceptionIds = new Set<string>();
   const questionIds = new Set<string>();
+  const studentQuestionIds = new Set<string>();
   const keyConcepts = source.keyConcepts.map((concept, index) => ({
     ...concept,
     id: uniqueId('c', index, conceptIds),
@@ -67,6 +68,12 @@ function cloneScenario(
         acceptableAnswers: [...source.transferQuestion.acceptableAnswers],
       }
     : null;
+  const studentQuestions = (source.studentQuestions ?? []).map((question, index) => ({
+    ...question,
+    id: uniqueId('s', index, studentQuestionIds),
+    options: [...question.options],
+    acceptableAnswers: [...question.acceptableAnswers],
+  }));
 
   return {
     classroomId: args.classroomId,
@@ -80,6 +87,7 @@ function cloneScenario(
     misconceptions,
     checkQuestions,
     transferQuestion,
+    studentQuestions,
     persona: { ...source.persona },
     status: 'draft',
     promptVersion: source.promptVersion,

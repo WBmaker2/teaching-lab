@@ -3139,3 +3139,152 @@ svg {
     grid-template-columns: minmax(70px, 1fr) minmax(80px, 1.6fr) 36px;
   }
 }
+
+/* 문제 제작소: 교과서 파일 드롭존 */
+.image-dropzone {
+  border: 2px dashed var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--paper);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.image-dropzone.is-dragging {
+  border-color: var(--sun);
+  background: var(--sun-wash);
+  box-shadow: 0 0 0 4px rgba(244, 196, 48, 0.28);
+}
+
+.image-dropzone__hint {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.image-dropzone__hint kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--white);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.image-preview-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+/* 문제 제작소: 문항을 누가 푸는지 선택 */
+.factory-target {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+
+.factory-target__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+  cursor: pointer;
+}
+
+.factory-target__option input {
+  margin-top: 4px;
+  accent-color: var(--sun);
+}
+
+.factory-target__option strong {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.factory-target__option .tiny {
+  display: block;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.factory-target__option.is-active {
+  border-color: var(--ink);
+  background: var(--sun-wash);
+  box-shadow: 3px 3px 0 var(--sun);
+}
+
+/* 학생 도전 문제 답안 */
+.challenge-card {
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--white);
+}
+
+.challenge-card.is-correct {
+  border-color: var(--teal);
+  box-shadow: 3px 3px 0 rgba(22, 128, 110, 0.2);
+}
+
+.challenge-card.is-wrong {
+  border-color: var(--coral);
+  box-shadow: 3px 3px 0 rgba(226, 106, 84, 0.18);
+}
+
+.challenge-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.challenge-card__question {
+  font-weight: 700;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.challenge-card__answer {
+  margin-top: 10px;
+  border-top: 1.5px dashed var(--line);
+  padding-top: 10px;
+  font-size: 0.9rem;
+}
+
+.quiz-option--input {
+  cursor: pointer;
+}
+
+.quiz-option--input:focus-within {
+  outline: 3px solid rgba(22, 128, 110, 0.25);
+  outline-offset: 2px;
+}
+
+.quiz-option--input.is-picked {
+  border-color: var(--ink);
+  background: var(--sun-wash);
+  box-shadow: 3px 3px 0 var(--sun);
+  font-weight: 700;
+}
+
+.quiz-option--input.is-picked .quiz-option__letter {
+  background: var(--sun);
+}
+
+@media (max-width: 720px) {
+  .factory-target {
+    grid-template-columns: 1fr;
+  }
+}
+
+.report-section[id='challenge'] {
+  scroll-margin-top: 96px;
+}

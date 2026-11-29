@@ -64,6 +64,7 @@ export function FactoryEditor() {
   const [checking, setChecking] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [target, setTarget] = useState<'student' | 'hani'>('student');
   const [reloadKey, setReloadKey] = useState(0);
 
   const [count, setCount] = useState(5);
@@ -320,8 +321,12 @@ export function FactoryEditor() {
     setMessage('');
     setReviewing(true);
     try {
-      const result = await api.factoryToScenario({ bankId: bank.id, questionIds: ids });
-      navigate(`/teacher/scenarios/${result.scenarioId}`);
+      const result = await api.factoryToScenario({ bankId: bank.id, questionIds: ids, target });
+      navigate(
+        target === 'student'
+          ? `/teacher/scenarios/${result.scenarioId}?step=3`
+          : `/teacher/scenarios/${result.scenarioId}`,
+      );
     } catch (caught) {
       setError(toAppError(caught).message);
     } finally {
@@ -370,7 +375,7 @@ export function FactoryEditor() {
                 onClick={sendToScenario}
                 disabled={selected.size !== 3}
               >
-                시나리오로 보내기 ({selected.size}/3)
+                {target === 'student' ? '학생 도전 문제로 보내기' : '하니 쪽지시험으로 보내기'} ({selected.size}/3)
               </StickerButton>
             </div>
           </div>
@@ -569,6 +574,33 @@ export function FactoryEditor() {
                       선택 반려
                     </button>
                   </div>
+                </div>
+
+                <div className="factory-target" role="radiogroup" aria-label="이 문항을 누가 푸나요">
+                  <label className={`factory-target__option${target === 'student' ? ' is-active' : ''}`}>
+                    <input
+                      type="radio"
+                      name="factory-target"
+                      checked={target === 'student'}
+                      onChange={() => setTarget('student')}
+                    />
+                    <span>
+                      <strong>학생이 직접 풀기</strong>
+                      <span className="tiny muted">수업이 끝난 뒤 리포트에서 학생이 답해요. (추천)</span>
+                    </span>
+                  </label>
+                  <label className={`factory-target__option${target === 'hani' ? ' is-active' : ''}`}>
+                    <input
+                      type="radio"
+                      name="factory-target"
+                      checked={target === 'hani'}
+                      onChange={() => setTarget('hani')}
+                    />
+                    <span>
+                      <strong>하니가 풀기</strong>
+                      <span className="tiny muted">수업 중 하니의 쪽지시험으로 쓰여요.</span>
+                    </span>
+                  </label>
                 </div>
 
                 {questions.length === 0 ? (

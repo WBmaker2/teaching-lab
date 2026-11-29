@@ -15,6 +15,7 @@ import {
 } from './teaching/scenarioActions';
 import {
   saveRetentionAnswer,
+  saveStudentAnswers,
   saveStudentReflection,
   saveTransferAnswer,
   teacherReviewSave,
@@ -53,6 +54,7 @@ export {
   teacherReviewSave,
   saveStudentReflection,
   saveTransferAnswer,
+  saveStudentAnswers,
   saveRetentionAnswer,
   scenarioDraft,
   scenarioQuizDraft,

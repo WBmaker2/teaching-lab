@@ -52,7 +52,7 @@ export interface FactoryCreateBankRequest {
   grade: Grade;
   subject: Subject;
   standards: string[];
-  sourceType?: 'text' | 'image';
+  sourceType?: 'text' | 'image' | 'pdf';
 }
 
 export interface FactoryCreateBankResponse {
@@ -120,6 +120,8 @@ export interface FactoryToScenarioRequest {
   bankId: string;
   questionIds: string[];
   title?: string;
+  /** student=학생이 직접 푸는 도전 문제, hani=하니의 쪽지시험. 기본값은 student. */
+  target?: 'student' | 'hani';
 }
 
 export interface FactoryToScenarioResponse {

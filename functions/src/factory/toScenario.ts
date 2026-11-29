@@ -20,10 +20,27 @@ const schema = z.object({
   bankId: z.string().trim().min(1).max(128),
   questionIds: z.array(z.string().trim().min(1).max(128)).min(1).max(5),
   title: z.string().trim().max(60).optional(),
+  target: z.enum(['student', 'hani']).optional(),
 });
 
 function uniqueTags(questions: QuestionDraft[], key: 'conceptTags' | 'misconceptionTags', max: number): string[] {
   return [...new Set(questions.flatMap((question) => question[key]))].slice(0, max);
+}
+
+function toCheckQuestion(question: QuestionDraft, id: string): CheckQuestion {
+  return {
+    id,
+    kind: question.kind,
+    text: question.text,
+    options: question.kind === 'short' ? [] : [...question.options],
+    ...(question.kind === 'choice' || question.kind === 'ox'
+      ? { answerIndex: question.answerIndex }
+      : {}),
+    ...(question.kind === 'short' && question.answerText ? { answerText: question.answerText } : {}),
+    acceptableAnswers: question.kind === 'short' ? question.acceptableAnswers.filter(Boolean) : [],
+    explanation: question.explanation,
+    sourceQuestionId: question.id,
+  };
 }
 
 export const factoryToScenario = onCall(
@@ -90,6 +107,13 @@ export const factoryToScenario = onCall(
         sourceQuestionId: question.id,
       }));
 
+      const target = input.target ?? 'student';
+      if (target === 'student' && questions.length !== 3) {
+        throw appError('INVALID_INPUT', '학생 도전 문제는 3문항을 선택해 주세요.', requestId);
+      }
+      const studentQuestions: CheckQuestion[] =
+        target === 'student' ? questions.map((question, index) => toCheckQuestion(question, `s${index + 1}`)) : [];
+
       const scenarioRef = db.collection('teachingScenarios').doc();
       await scenarioRef.set({
         classroomId: profile.classroomId,
@@ -101,7 +125,8 @@ export const factoryToScenario = onCall(
         standards: bank.standards,
         keyConcepts,
         misconceptions,
-        checkQuestions,
+        checkQuestions: target === 'hani' ? checkQuestions : [],
+        studentQuestions,
         persona: {
           name: '하니',
           mode: 'peer',
@@ -120,7 +145,7 @@ export const factoryToScenario = onCall(
         requestId,
         uid,
         durationMs: Date.now() - startedAt,
-        meta: { bankId: bank.id, scenarioId: scenarioRef.id, questions: questions.length },
+        meta: { bankId: bank.id, scenarioId: scenarioRef.id, questions: questions.length, target },
       });
 
       return { scenarioId: scenarioRef.id };

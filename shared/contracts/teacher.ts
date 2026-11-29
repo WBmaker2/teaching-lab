@@ -50,6 +50,7 @@ export interface ScenarioSaveRequest {
   availableFrom?: string | null;
   availableUntil?: string | null;
   transferQuestion?: CheckQuestion | null;
+  studentQuestions?: CheckQuestion[];
   status?: 'draft' | 'published' | 'archived';
 }
 
@@ -227,6 +228,16 @@ export interface TransferAnswerSaveRequest {
 
 export interface TransferAnswerSaveResponse {
   saved: boolean;
+}
+
+export interface StudentAnswersSaveRequest {
+  sessionId: string;
+  answers: { questionId: string; answer: string }[];
+}
+
+export interface StudentAnswersSaveResponse {
+  saved: boolean;
+  results: { questionId: string; correct: boolean }[];
 }
 
 export interface RetentionAnswerSaveRequest {

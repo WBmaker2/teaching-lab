@@ -77,6 +77,8 @@ export interface TeachingScenario {
   availableUntil?: string | null;
   /** 리포트 뒤에 학생이 직접 풀어 보는 전이 문항. 하니 쪽지시험에는 넣지 않는다. */
   transferQuestion?: CheckQuestion | null;
+  /** 리포트 뒤에 학생이 직접 푸는 도전 문제. 하니 쪽지시험(checkQuestions)과 분리한다. */
+  studentQuestions?: CheckQuestion[];
   /** 시나리오를 저장할 때마다 증가한다. 세션은 시작 시점 버전을 보관한다. */
   version?: number;
   /** 라이브러리에서 복사한 경우 원본 템플릿 ID. */
@@ -143,6 +145,13 @@ export interface StudentReflection {
   submittedAt?: string;
 }
 
+/** 학생이 직접 푼 도전 문제 답안. 정답 여부는 서버가 채점한다. */
+export interface StudentChallengeAnswer {
+  questionId: string;
+  answer: string;
+  correct: boolean;
+}
+
 export interface HaniQuizResult {
   questionId: string;
   kind: QuizKind;
@@ -205,6 +214,8 @@ export interface TeachingSession {
   teacherReview?: TeacherReview;
   reflection?: StudentReflection;
   transferAnswer?: string;
+  /** 학생이 직접 푼 도전 문제 답안. */
+  studentAnswers?: StudentChallengeAnswer[];
   /** 다음 날 복습(지연 평가)용 ISO 시각과 답변. */
   reviewAt?: string;
   retentionAnswer?: string;

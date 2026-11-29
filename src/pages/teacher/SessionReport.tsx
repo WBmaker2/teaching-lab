@@ -15,6 +15,7 @@ import { toAppError } from '../../lib/errors';
 import { csvTimestamp, downloadCsv, type CsvCell } from '../../lib/csv';
 import { dateLabel } from '../../lib/profile';
 import { compareTurnIds } from '../../../shared/turnOrder';
+import { correctAnswerLabel } from '../../../shared/scoring';
 import type { TeachingScenario, TeachingSession, TeachingTurn } from '../../../shared/contracts/teaching';
 
 type SessionWithId = TeachingSession & { id: string };
@@ -163,6 +164,17 @@ export function SessionReport() {
         item.correct ? '정답' : '오답',
         item.correctAnswer,
       ]),
+      [],
+      ['도전 문제', '학생 답', '정답 여부', '정답'],
+      ...challengeQuestions.map((question) => {
+        const answer = challengeAnswerById.get(question.id);
+        return [
+          question.text,
+          answer?.answer ?? '',
+          answer ? (answer.correct ? '정답' : '오답') : '미응답',
+          correctAnswerLabel(question),
+        ];
+      }),
     ];
     downloadCsv(`session-${session.studentLabel}-${csvTimestamp()}.csv`, rows);
   }
@@ -255,6 +267,11 @@ export function SessionReport() {
   const report = session.report;
   const evaluation = session.evaluation;
   const flags = session.flags ?? [];
+  const challengeQuestions =
+    session.scenarioSnapshot?.studentQuestions ?? scenario?.studentQuestions ?? [];
+  const challengeAnswerById = new Map(
+    (session.studentAnswers ?? []).map((answer) => [answer.questionId, answer]),
+  );
 
   return (
     <div className="page">
@@ -477,6 +494,56 @@ export function SessionReport() {
                   </div>
                 )}
               </PaperCard>
+
+              {challengeQuestions.length > 0 && (
+                <PaperCard>
+                  <div className="row row--between" style={{ marginBottom: 12, gap: 10, flexWrap: 'wrap' }}>
+                    <h2 className="display" style={{ fontSize: '1.25rem' }}>
+                      학생 도전 문제 결과
+                    </h2>
+                    <Badge tone="sun">
+                      맞힌 문제 {challengeQuestions.filter((question) => challengeAnswerById.get(question.id)?.correct).length}/
+                      {challengeQuestions.length}
+                    </Badge>
+                  </div>
+                  <p className="tiny muted" style={{ marginBottom: 12 }}>
+                    학생이 직접 푼 문제예요. 하니 쪽지시험과 별개로 기록됩니다.
+                  </p>
+                  <div className="stack">
+                    {challengeQuestions.map((question, index) => {
+                      const answer = challengeAnswerById.get(question.id);
+                      return (
+                        <div key={question.id} className="result-card">
+                          <div className="result-card__head">
+                            <div>
+                              <div className="result-card__question">
+                                {index + 1}. {question.text}
+                              </div>
+                              <div className="tiny muted">
+                                {question.kind === 'choice' ? '4지선다' : question.kind === 'ox' ? 'O/X' : '단답형'}
+                              </div>
+                            </div>
+                            <span
+                              className={`result-verdict result-verdict--${
+                                answer ? (answer.correct ? 'ok' : 'no') : 'ungrounded'
+                              }`}
+                            >
+                              {answer ? (answer.correct ? '정답' : '오답') : '미응답'}
+                            </span>
+                          </div>
+                          <div className="result-card__answer">
+                            <strong>학생의 답</strong>
+                            {answer?.answer || '아직 답하지 않았어요.'}
+                          </div>
+                          <div className="result-card__explain">
+                            정답: {correctAnswerLabel(question)} · {question.explanation}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </PaperCard>
+              )}
             </div>
 
             <div className="stack">

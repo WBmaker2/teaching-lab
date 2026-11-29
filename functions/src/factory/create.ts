@@ -17,7 +17,7 @@ const schema = z.object({
   grade: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
   subject: z.enum([...SUBJECTS]),
   standards: z.array(z.string().trim().max(40)).max(5),
-  sourceType: z.enum(['text', 'image']).optional(),
+  sourceType: z.enum(['text', 'image', 'pdf']).optional(),
 });
 
 export const factoryCreateBank = onCall(

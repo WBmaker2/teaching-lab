@@ -5,7 +5,7 @@
 - 운영 주소: **https://teaching-lab-wbmaker2.web.app**
 - 개발 주소: **https://teaching-lab-wbmaker2-dev.web.app**
 - Firebase 프로젝트: `teaching-lab-wbmaker2` (prod), `teaching-lab-wbmaker2-dev` (dev)
-- 현재 단계: **Phase 1~4 구현·dev/prod 배포 완료 (v0.13.0)**
+- 현재 단계: **Phase 1~4 구현 완료 (v0.14.0)**
 - 보안: Firebase App Check(reCAPTCHA Enterprise) 운영 Functions 강제
 - AI: `deepseek-v4.1-flash` (OpenCode Go/Console OpenAI 호환 API). 키는 Firebase Secret Manager에만 둡니다.
 - 로컬 에뮬레이터는 목 AI·App Check 예외, dev·prod는 실제 AI·App Check Functions 강제입니다.
@@ -54,9 +54,10 @@
 | 공개 완료 팝업·교사용 학생 체험 | 동작 |
 | 쪽지시험 진행 화면·개념 적용 채점 | 동작 |
 | 학급 생성·6자리 코드·QR·학생 명단·CSV | 동작 |
-| 문제 제작소 (지문 → AI 초안 → 품질 검수 → 승인 → JSON/CSV) | 동작 (텍스트·이미지 지문) |
-| 교과서 사진 → 지문 텍스트 추출 | 동작 (원본 미저장) |
-| 문제 제작소 → 시나리오 쪽지시험으로 보내기 | 동작 |
+| 문제 제작소 (지문 → AI 초안 → 품질 검수 → 승인 → JSON/CSV) | 동작 (텍스트·이미지·PDF 지문) |
+| 교과서 사진·PDF → 지문 텍스트 추출 (드래그·붙여넣기 포함) | 동작 (원본 미저장) |
+| 문제 제작소 → 학생 도전 문제 / 하니 쪽지시험으로 보내기 | 동작 |
+| 학생이 직접 푸는 도전 문제 채점·교사 리포트 | 동작 |
 | AI 사용량 기록·월 예산 소프트 캡 | 동작 |
 | 대화 30일 자동 삭제·교사 즉시 삭제 | 동작 |
 | Firestore 보안 규칙 단위 테스트 | 11개 통과 |
@@ -204,7 +205,7 @@ npm run deploy:functions
 - Hosting: https://teaching-lab-wbmaker2.web.app
 - Functions: `asia-northeast3`
 - Firestore rules/indexes: `firestore.rules`, `firestore.indexes.json`
-- Storage rules: 이미지 원본을 저장하지 않음 (현재는 텍스트 지문만 저장)
+- Storage rules: 이미지·PDF 원본을 저장하지 않음 (지문 텍스트만 저장)
 
 ### 배포 후 확인
 

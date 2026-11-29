@@ -8,6 +8,7 @@ import { Icon } from '../../components/ui/Icon';
 import { Badge, PaperCard } from '../../components/ui/PaperCard';
 import { StickerButton } from '../../components/ui/StickerButton';
 import { UnderstandingMeter } from '../../components/ui/UnderstandingMeter';
+import { StudentChallenge } from '../../components/student/StudentChallenge';
 import { LoadingScreen } from '../../components/routing/Guards';
 import { db } from '../../lib/firebase';
 import { api } from '../../lib/functions';
@@ -22,6 +23,7 @@ export function Report() {
   const [session, setSession] = useState<SessionWithId | null>(null);
   const [scenarioTitle, setScenarioTitle] = useState('오늘의 수업');
   const [transferQuestion, setTransferQuestion] = useState<TeachingScenario['transferQuestion']>(null);
+  const [studentQuestions, setStudentQuestions] = useState<TeachingScenario['studentQuestions']>([]);
   const [retryOriginal, setRetryOriginal] = useState<SessionWithId | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -56,12 +58,14 @@ export function Report() {
         if (data.scenarioSnapshot) {
           setScenarioTitle(data.scenarioSnapshot.title);
           setTransferQuestion(data.scenarioSnapshot.transferQuestion ?? null);
+          setStudentQuestions(data.scenarioSnapshot.studentQuestions ?? []);
         } else {
           const scenarioSnap = await getDoc(doc(db, 'teachingScenarios', data.scenarioId));
           if (active && scenarioSnap.exists()) {
             const scenario = scenarioSnap.data() as TeachingScenario;
             setScenarioTitle(scenario.title);
             setTransferQuestion(scenario.transferQuestion ?? null);
+            setStudentQuestions(scenario.studentQuestions ?? []);
           }
         }
         if (data.retryOf) {
@@ -154,7 +158,7 @@ export function Report() {
     setTransferMessage('');
     try {
       await api.saveTransferAnswer({ sessionId: session.id, text: transferDraft.trim() });
-      setTransferMessage('도전 문제 답변을 저장했어요. 선생님도 볼 수 있어요.');
+      setTransferMessage('전이 문항 답변을 저장했어요. 선생님도 볼 수 있어요.');
     } catch (caught) {
       setTransferError(toAppError(caught).message);
     } finally {
@@ -212,6 +216,15 @@ export function Report() {
                 이해도는 하니가 시험에서 고른 근거와 개념 이해를 함께 계산한 결과예요.
                 {report.baselineSource === 'self' ? ' 수업 전 내 자기진단을 시작점으로 삼았어요.' : ''}
               </p>
+              {studentQuestions && studentQuestions.length > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  <a href="#challenge" className="btn btn--sm">
+                    {session.studentAnswers?.length
+                      ? '도전 문제 결과 보기'
+                      : `도전 문제 ${studentQuestions.length}문항 풀기`}
+                  </a>
+                </div>
+              )}
             </PaperCard>
 
             <div className="hani-note">
@@ -343,6 +356,14 @@ export function Report() {
             </div>
           </section>
 
+          {studentQuestions && studentQuestions.length > 0 && (
+            <StudentChallenge
+              sessionId={session.id}
+              questions={studentQuestions}
+              initialAnswers={session.studentAnswers}
+            />
+          )}
+
           {retryOriginal?.report && (
             <PaperCard tint="teal" className="report-section" style={{ marginTop: 18 }}>
               <h2>
@@ -374,13 +395,13 @@ export function Report() {
             <PaperCard tint="sun" className="report-section" style={{ marginTop: 18 }}>
               <div className="row row--between" style={{ gap: 10, alignItems: 'flex-start' }}>
                 <div>
-                  <div className="eyebrow">도전 문제</div>
+                  <div className="eyebrow">전이 문항</div>
                   <h2 style={{ marginTop: 6 }}>
                     <Icon name="target" />
-                    새로운 상황에 적용해 보기
+                    새로운 상황에 내 말로 답하기
                   </h2>
                 </div>
-                <Badge tone="sun">전이 문항</Badge>
+                <Badge tone="sun">서술형</Badge>
               </div>
               <p className="small" style={{ marginTop: 8 }}>{transferQuestion.text}</p>
               <div className="field" style={{ marginTop: 12 }}>
@@ -407,7 +428,7 @@ export function Report() {
                   disabled={!transferDraft.trim()}
                   onClick={handleTransfer}
                 >
-                  도전 문제 저장
+                  전이 문항 저장
                 </StickerButton>
               </div>
             </PaperCard>

@@ -21,6 +21,7 @@ const checkQuestionSchema = z
     answerText: z.string().trim().max(80).nullable().optional(),
     acceptableAnswers: z.array(z.string().trim().max(80)).max(5),
     explanation: z.string().trim().min(1).max(300),
+    sourceQuestionId: z.string().trim().max(128).optional(),
   })
   .superRefine((question, ctx) => {
     if (question.kind === 'choice') {
@@ -87,8 +88,25 @@ const scenarioSchema = z.object({
   availableFrom: z.string().trim().max(40).nullable().optional(),
   availableUntil: z.string().trim().max(40).nullable().optional(),
   transferQuestion: checkQuestionSchema.nullable().optional(),
+  studentQuestions: z.array(checkQuestionSchema).max(3).optional(),
   status: z.enum(['draft', 'published', 'archived']).optional(),
 });
+
+function storedQuestion(question: z.infer<typeof checkQuestionSchema>) {
+  return {
+    id: question.id,
+    kind: question.kind,
+    text: question.text,
+    options: question.kind === 'short' ? [] : question.options,
+    ...(question.kind === 'choice' || question.kind === 'ox'
+      ? { answerIndex: question.answerIndex }
+      : {}),
+    ...(question.kind === 'short' && question.answerText ? { answerText: question.answerText } : {}),
+    acceptableAnswers: question.kind === 'short' ? question.acceptableAnswers.filter(Boolean) : [],
+    explanation: question.explanation,
+    ...(question.sourceQuestionId ? { sourceQuestionId: question.sourceQuestionId } : {}),
+  };
+}
 
 function assertUniqueIds(data: z.infer<typeof scenarioSchema>) {
   const ids = [
@@ -96,6 +114,7 @@ function assertUniqueIds(data: z.infer<typeof scenarioSchema>) {
     ...data.misconceptions.map((item) => `m:${item.id}`),
     ...data.checkQuestions.map((item) => `q:${item.id}`),
     ...(data.transferQuestion ? [`t:${data.transferQuestion.id}`] : []),
+    ...(data.studentQuestions ?? []).map((item) => `s:${item.id}`),
   ];
   if (new Set(ids).size !== ids.length) {
     throw appError('INVALID_INPUT', '개념·오개념·문항 ID가 중복되었어요.');
@@ -179,29 +198,17 @@ export const scenarioSave = onCall(
         standards: input.standards,
         keyConcepts: input.keyConcepts,
         misconceptions: input.misconceptions,
-        checkQuestions: input.checkQuestions.map((question) => ({
-          id: question.id,
-          kind: question.kind,
-          text: question.text,
-          options: question.kind === 'short' ? [] : question.options,
-          ...(question.kind === 'choice' || question.kind === 'ox'
-            ? { answerIndex: question.answerIndex }
-            : {}),
-          ...(question.kind === 'short' && question.answerText
-            ? { answerText: question.answerText }
-            : {}),
-          acceptableAnswers:
-            question.kind === 'short'
-              ? question.acceptableAnswers.filter(Boolean)
-              : [],
-          explanation: question.explanation,
-        })),
+        checkQuestions: input.checkQuestions.map(storedQuestion),
         persona: input.persona,
         ...(input.introMessage ? { introMessage: input.introMessage } : {}),
         estimatedMinutes: input.estimatedMinutes ?? existing?.estimatedMinutes ?? 20,
         availableFrom: input.availableFrom !== undefined ? input.availableFrom : existing?.availableFrom ?? null,
         availableUntil: input.availableUntil !== undefined ? input.availableUntil : existing?.availableUntil ?? null,
         transferQuestion: input.transferQuestion !== undefined ? input.transferQuestion : existing?.transferQuestion ?? null,
+        studentQuestions:
+          input.studentQuestions !== undefined
+            ? input.studentQuestions.map(storedQuestion)
+            : existing?.studentQuestions ?? [],
         version: (existing?.version ?? 0) + 1,
         sourceTemplateId: existing?.sourceTemplateId ?? null,
         classroomId: profile.classroomId,

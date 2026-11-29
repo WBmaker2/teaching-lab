@@ -83,7 +83,7 @@ export function Privacy() {
                 <ul className="plain-list">
                   <li>학생은 자기 기록만, 교사는 자기 학급 기록만 볼 수 있어요.</li>
                   <li>AI 키는 Firebase Secret Manager에만 있고 브라우저로 내려오지 않아요.</li>
-                  <li>교과서 이미지 원본은 앱 서버에 저장하지 않아요. 다만 이미지 판독을 위해 AI 제공자에게 전송됩니다.</li>
+                  <li>교과서 이미지·PDF 원본은 앱 서버에 저장하지 않아요. 다만 지문 판독을 위해 이미지와 PDF 쪽 이미지가 AI 제공자에게 전송됩니다.</li>
                 </ul>
               </section>
               <section>

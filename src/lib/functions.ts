@@ -40,6 +40,8 @@ import type {
   TeacherReviewSaveResponse,
   StudentReflectionSaveRequest,
   StudentReflectionSaveResponse,
+  StudentAnswersSaveRequest,
+  StudentAnswersSaveResponse,
   TransferAnswerSaveRequest,
   TransferAnswerSaveResponse,
   RetentionAnswerSaveRequest,
@@ -113,6 +115,8 @@ export const api = {
     call<TeacherReviewSaveRequest, TeacherReviewSaveResponse>('teacherReviewSave', data, 20_000),
   saveStudentReflection: (data: StudentReflectionSaveRequest) =>
     call<StudentReflectionSaveRequest, StudentReflectionSaveResponse>('saveStudentReflection', data, 15_000),
+  saveStudentAnswers: (data: StudentAnswersSaveRequest) =>
+    call<StudentAnswersSaveRequest, StudentAnswersSaveResponse>('saveStudentAnswers', data, 20_000),
   saveTransferAnswer: (data: TransferAnswerSaveRequest) =>
     call<TransferAnswerSaveRequest, TransferAnswerSaveResponse>('saveTransferAnswer', data, 15_000),
   saveRetentionAnswer: (data: RetentionAnswerSaveRequest) =>

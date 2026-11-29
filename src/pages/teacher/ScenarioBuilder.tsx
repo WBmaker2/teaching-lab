@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { SiteFooter, SiteHeader } from '../../components/layout/SiteShell';
 import { Alert } from '../../components/ui/Alert';
@@ -58,6 +58,7 @@ interface Draft {
   availableFrom: string;
   availableUntil: string;
   transferQuestion: QuestionDraft | null;
+  studentQuestions: QuestionDraft[];
   concepts: ConceptDraft[];
   misconceptions: MisconceptionDraft[];
   questions: QuestionDraft[];
@@ -92,6 +93,10 @@ function newQuestion(kind: QuizKind, index: number): QuestionDraft {
   };
 }
 
+function newStudentQuestion(kind: QuizKind, index: number): QuestionDraft {
+  return { ...newQuestion(kind, index), id: `s${index}-${suffix()}` };
+}
+
 function defaultDraft(): Draft {
   return {
     title: '',
@@ -106,6 +111,7 @@ function defaultDraft(): Draft {
     availableFrom: '',
     availableUntil: '',
     transferQuestion: null,
+    studentQuestions: [],
     concepts: [newConcept(1)],
     misconceptions: [newMisconception(1)],
     questions: [newQuestion('choice', 1), newQuestion('ox', 2), newQuestion('short', 3)],
@@ -165,11 +171,158 @@ function isQuestionComplete(question: QuestionDraft): boolean {
   );
 }
 
+function QuestionEditorCard({
+  question,
+  index,
+  onChange,
+  onChangeKind,
+  onRemove,
+}: {
+  question: QuestionDraft;
+  index: number;
+  onChange: (patch: Partial<QuestionDraft>) => void;
+  onChangeKind: (kind: QuizKind) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="editor-card">
+      <div className="row row--between" style={{ marginBottom: 10, gap: 10 }}>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="badge badge--muted badge--no-dot">문항 {index + 1}</span>
+          <select
+            className="input"
+            style={{ minHeight: 36, width: 130, padding: '4px 10px' }}
+            value={question.kind}
+            onChange={(event) => onChangeKind(event.target.value as QuizKind)}
+            aria-label={`문항 ${index + 1} 유형`}
+          >
+            <option value="choice">4지선다</option>
+            <option value="ox">O/X</option>
+            <option value="short">단답형</option>
+          </select>
+          {isQuestionComplete(question) ? (
+            <Badge tone="teal">완성</Badge>
+          ) : (
+            <Badge tone="sun">작성 중</Badge>
+          )}
+        </div>
+        <button type="button" className="link-button" onClick={onRemove}>
+          삭제
+        </button>
+      </div>
+
+      <div className="field" style={{ marginBottom: 12 }}>
+        <label>발문</label>
+        <input
+          className="input"
+          aria-label={`문항 ${index + 1} 발문`}
+          value={question.text}
+          onChange={(event) => onChange({ text: event.target.value })}
+          placeholder="예: 1/4과 1/8 중 더 큰 수는 무엇일까요?"
+          maxLength={300}
+        />
+      </div>
+
+      {question.kind === 'choice' && (
+        <div className="stack" style={{ gap: 6, marginBottom: 12 }}>
+          <span className="small" style={{ fontWeight: 700 }}>
+            선택지와 정답
+          </span>
+          {question.options.map((option, optionIndex) => (
+            <label key={optionIndex} className="option-line">
+              <input
+                type="radio"
+                name={`answer-${question.id}`}
+                aria-label={`문항 ${index + 1} 정답 ${String.fromCharCode(65 + optionIndex)}`}
+                checked={question.answerIndex === optionIndex}
+                onChange={() => onChange({ answerIndex: optionIndex })}
+              />
+              <span className="mono tiny">{String.fromCharCode(65 + optionIndex)}</span>
+              <input
+                className="input"
+                aria-label={`문항 ${index + 1} 선택지 ${String.fromCharCode(65 + optionIndex)}`}
+                value={option}
+                onChange={(event) => {
+                  const options = [...question.options];
+                  options[optionIndex] = event.target.value;
+                  onChange({ options });
+                }}
+                placeholder={`선택지 ${String.fromCharCode(65 + optionIndex)}`}
+                maxLength={80}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+
+      {question.kind === 'ox' && (
+        <div className="row" style={{ gap: 18, marginBottom: 12 }}>
+          <span className="small" style={{ fontWeight: 700 }}>
+            정답
+          </span>
+          {['O', 'X'].map((option, optionIndex) => (
+            <label key={option} className="inline-radio">
+              <input
+                type="radio"
+                name={`answer-${question.id}`}
+                aria-label={`문항 ${index + 1} 정답 ${option}`}
+                checked={question.answerIndex === optionIndex}
+                onChange={() => onChange({ answerIndex: optionIndex })}
+              />
+              {option}
+            </label>
+          ))}
+        </div>
+      )}
+
+      {question.kind === 'short' && (
+        <div className="builder-grid" style={{ marginBottom: 12 }}>
+          <div className="field">
+            <label>정답</label>
+            <input
+              className="input"
+              aria-label={`문항 ${index + 1} 정답`}
+              value={question.answerText ?? ''}
+              onChange={(event) => onChange({ answerText: event.target.value })}
+              placeholder="예: 5조각"
+              maxLength={80}
+            />
+          </div>
+          <div className="field">
+            <label>허용 답안 (쉼표로 구분)</label>
+            <input
+              className="input"
+              aria-label={`문항 ${index + 1} 허용 답안`}
+              value={question.acceptableAnswersText ?? question.acceptableAnswers.join(', ')}
+              onChange={(event) => onChange({ acceptableAnswersText: event.target.value })}
+              placeholder="예: 5조각, 5"
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="field">
+        <label>해설</label>
+        <textarea
+          className="textarea"
+          aria-label={`문항 ${index + 1} 해설`}
+          rows={2}
+          value={question.explanation}
+          onChange={(event) => onChange({ explanation: event.target.value })}
+          placeholder="정답 이유를 학생이 이해할 수 있게 적어 주세요."
+          maxLength={300}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function ScenarioBuilder() {
   const { scenarioId: routeId } = useParams<{ scenarioId: string }>();
   const isNew = !routeId || routeId === 'new';
   const { profile } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [scenarioId, setScenarioId] = useState<string | null>(isNew ? null : routeId ?? null);
   const [draft, setDraft] = useState<Draft>(defaultDraft);
@@ -190,6 +343,7 @@ export function ScenarioBuilder() {
   const [dirty, setDirty] = useState(false);
   const hydratedRef = useRef(false);
   const cleanDraftRef = useRef(JSON.stringify(defaultDraft()));
+  const appliedStepRef = useRef(false);
   const draftKey = `teaching-lab-scenario-draft-${scenarioId ?? 'new'}`;
 
   useEffect(() => {
@@ -247,6 +401,10 @@ export function ScenarioBuilder() {
                 acceptableAnswersText: data.transferQuestion.acceptableAnswers.join(', '),
               }
             : null,
+          studentQuestions: (data.studentQuestions ?? []).map((question) => ({
+            ...question,
+            acceptableAnswersText: question.acceptableAnswers.join(', '),
+          })),
           concepts: data.keyConcepts.map((concept) => ({
             id: concept.id,
             label: concept.label,
@@ -281,6 +439,13 @@ export function ScenarioBuilder() {
   useEffect(() => {
     if (!loading && !hydratedRef.current) hydratedRef.current = true;
   }, [loading]);
+
+  useEffect(() => {
+    if (loading || appliedStepRef.current) return;
+    appliedStepRef.current = true;
+    const requested = Number(new URLSearchParams(location.search).get('step'));
+    if (requested >= 1 && requested <= 4) setStep(requested);
+  }, [loading, location.search]);
 
   useEffect(() => {
     if (!hydratedRef.current) return;
@@ -542,6 +707,34 @@ export function ScenarioBuilder() {
     );
   }
 
+  function updateStudentQuestion(index: number, patch: Partial<QuestionDraft>) {
+    setDraft((previous) => ({
+      ...previous,
+      studentQuestions: previous.studentQuestions.map((question, i) =>
+        i === index ? { ...question, ...patch } : question,
+      ),
+    }));
+  }
+
+  function changeStudentQuestionKind(index: number, kind: QuizKind) {
+    setDraft((previous) => ({
+      ...previous,
+      studentQuestions: previous.studentQuestions.map((question, i) =>
+        i === index
+          ? {
+              ...question,
+              kind,
+              options: kind === 'choice' ? ['', '', '', ''] : kind === 'ox' ? ['O', 'X'] : [],
+              answerIndex: 0,
+              answerText: '',
+              acceptableAnswers: [],
+              acceptableAnswersText: '',
+            }
+          : question,
+      ),
+    }));
+  }
+
   function changeQuestionKind(index: number, kind: QuizKind) {
     setDraft((previous) => ({
       ...previous,
@@ -623,6 +816,23 @@ export function ScenarioBuilder() {
         })()
       : null;
 
+    const studentQuestions = draft.studentQuestions
+      .filter(isQuestionComplete)
+      .map((question) => {
+        const { acceptableAnswersText, answerText, ...base } = question;
+        return {
+          ...base,
+          text: question.text.trim(),
+          options: question.kind === 'short' ? [] : question.options.map((option) => option.trim()),
+          ...(question.kind === 'short' && answerText?.trim() ? { answerText: answerText.trim() } : {}),
+          acceptableAnswers:
+            question.kind === 'short'
+              ? listFromComma(acceptableAnswersText ?? question.acceptableAnswers.join(', '))
+              : [],
+          explanation: question.explanation.trim(),
+        };
+      });
+
     return {
       ...(scenarioId ? { id: scenarioId } : {}),
       title: draft.title.trim(),
@@ -634,6 +844,7 @@ export function ScenarioBuilder() {
       misconceptions,
       checkQuestions: questions,
       transferQuestion,
+      studentQuestions,
       persona: { name: '하니', mode: draft.personaMode, tone: TONE },
       ...(draft.introMessage.trim() ? { introMessage: draft.introMessage.trim() } : {}),
       estimatedMinutes: draft.estimatedMinutes,
@@ -693,6 +904,9 @@ export function ScenarioBuilder() {
     if (draft.questions.some((question) => !isQuestionComplete(question))) {
       return '쪽지시험 3문항의 발문·정답·해설을 모두 채워 주세요.';
     }
+    if (draft.studentQuestions.some((question) => !isQuestionComplete(question))) {
+      return '학생 도전 문제의 발문·정답·해설을 모두 채워 주세요.';
+    }
     if (draft.availableFrom && draft.availableUntil && new Date(draft.availableFrom) >= new Date(draft.availableUntil)) {
       return '공개 마감은 공개 시작보다 늦어야 해요.';
     }
@@ -710,7 +924,15 @@ export function ScenarioBuilder() {
       const problem = publishProblem();
       if (problem) {
         setMessage(problem);
-        setStep(problem.includes('쪽지시험') ? 3 : problem.includes('개념') || problem.includes('오개념') ? 2 : 1);
+        setStep(
+          problem.includes('도전 문제')
+            ? 4
+            : problem.includes('쪽지시험')
+              ? 3
+              : problem.includes('개념') || problem.includes('오개념')
+                ? 2
+                : 1,
+        );
         return;
       }
     }
@@ -1173,148 +1395,23 @@ export function ScenarioBuilder() {
                     )}
                   </div>
                 </div>
+                {draft.studentQuestions.length > 0 && (
+                  <Alert variant="info">
+                    문제 제작소에서 보낸 학생 도전 문제 {draft.studentQuestions.length}개는{' '}
+                    <strong>4단계</strong>에 있어요. 학생이 직접 풀며, 이 단계의 하니 쪽지시험과는 별개입니다.
+                    {completeQuestions < 3 ? ' 공개하려면 아래에 하니 쪽지시험 3문항을 만들어 주세요.' : ''}
+                  </Alert>
+                )}
                 <div className="stack">
                   {draft.questions.map((question, index) => (
-                    <div className="editor-card" key={question.id}>
-                      <div className="row row--between" style={{ marginBottom: 10, gap: 10 }}>
-                        <div className="row" style={{ gap: 8 }}>
-                          <span className="badge badge--muted badge--no-dot">문항 {index + 1}</span>
-                          <select
-                            className="input"
-                            style={{ minHeight: 36, width: 130, padding: '4px 10px' }}
-                            value={question.kind}
-                            onChange={(event) => changeQuestionKind(index, event.target.value as QuizKind)}
-                            aria-label={`문항 ${index + 1} 유형`}
-                          >
-                            <option value="choice">4지선다</option>
-                            <option value="ox">O/X</option>
-                            <option value="short">단답형</option>
-                          </select>
-                          {isQuestionComplete(question) ? (
-                            <Badge tone="teal">완성</Badge>
-                          ) : (
-                            <Badge tone="sun">작성 중</Badge>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          className="link-button"
-                          onClick={() =>
-                            update(
-                              'questions',
-                              draft.questions.filter((_, i) => i !== index),
-                            )
-                          }
-                        >
-                          삭제
-                        </button>
-                      </div>
-
-                      <div className="field" style={{ marginBottom: 12 }}>
-                        <label>발문</label>
-                        <input
-                          className="input"
-                          aria-label={`문항 ${index + 1} 발문`}
-                          value={question.text}
-                          onChange={(event) => updateQuestion(index, { text: event.target.value })}
-                          placeholder="예: 1/4과 1/8 중 더 큰 수는 무엇일까요?"
-                          maxLength={300}
-                        />
-                      </div>
-
-                      {question.kind === 'choice' && (
-                        <div className="stack" style={{ gap: 6, marginBottom: 12 }}>
-                          <span className="small" style={{ fontWeight: 700 }}>
-                            선택지와 정답
-                          </span>
-                          {question.options.map((option, optionIndex) => (
-                            <label key={optionIndex} className="option-line">
-                              <input
-                                type="radio"
-                                name={`answer-${question.id}`}
-                                aria-label={`문항 ${index + 1} 정답 ${String.fromCharCode(65 + optionIndex)}`}
-                                checked={question.answerIndex === optionIndex}
-                                onChange={() => updateQuestion(index, { answerIndex: optionIndex })}
-                              />
-                              <span className="mono tiny">{String.fromCharCode(65 + optionIndex)}</span>
-                              <input
-                                className="input"
-                                aria-label={`문항 ${index + 1} 선택지 ${String.fromCharCode(65 + optionIndex)}`}
-                                value={option}
-                                onChange={(event) => {
-                                  const options = [...question.options];
-                                  options[optionIndex] = event.target.value;
-                                  updateQuestion(index, { options });
-                                }}
-                                placeholder={`선택지 ${String.fromCharCode(65 + optionIndex)}`}
-                                maxLength={80}
-                              />
-                            </label>
-                          ))}
-                        </div>
-                      )}
-
-                      {question.kind === 'ox' && (
-                        <div className="row" style={{ gap: 18, marginBottom: 12 }}>
-                          <span className="small" style={{ fontWeight: 700 }}>
-                            정답
-                          </span>
-                          {['O', 'X'].map((option, optionIndex) => (
-                            <label key={option} className="inline-radio">
-                              <input
-                                type="radio"
-                                name={`answer-${question.id}`}
-                                aria-label={`문항 ${index + 1} 정답 ${option}`}
-                                checked={question.answerIndex === optionIndex}
-                                onChange={() => updateQuestion(index, { answerIndex: optionIndex })}
-                              />
-                              {option}
-                            </label>
-                          ))}
-                        </div>
-                      )}
-
-                      {question.kind === 'short' && (
-                        <div className="builder-grid" style={{ marginBottom: 12 }}>
-                          <div className="field">
-                            <label>정답</label>
-                            <input
-                              className="input"
-                              aria-label={`문항 ${index + 1} 정답`}
-                              value={question.answerText ?? ''}
-                              onChange={(event) => updateQuestion(index, { answerText: event.target.value })}
-                              placeholder="예: 5조각"
-                              maxLength={80}
-                            />
-                          </div>
-                          <div className="field">
-                            <label>허용 답안 (쉼표로 구분)</label>
-                            <input
-                              className="input"
-                              aria-label={`문항 ${index + 1} 허용 답안`}
-                              value={question.acceptableAnswersText ?? question.acceptableAnswers.join(', ')}
-                              onChange={(event) =>
-                                updateQuestion(index, { acceptableAnswersText: event.target.value })
-                              }
-                              placeholder="예: 5조각, 5"
-                            />
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="field">
-                        <label>해설</label>
-                        <textarea
-                          className="textarea"
-                          aria-label={`문항 ${index + 1} 해설`}
-                          rows={2}
-                          value={question.explanation}
-                          onChange={(event) => updateQuestion(index, { explanation: event.target.value })}
-                          placeholder="정답 이유를 학생이 이해할 수 있게 적어 주세요."
-                          maxLength={300}
-                        />
-                      </div>
-                    </div>
+                    <QuestionEditorCard
+                      key={question.id}
+                      question={question}
+                      index={index}
+                      onChange={(patch) => updateQuestion(index, patch)}
+                      onChangeKind={(kind) => changeQuestionKind(index, kind)}
+                      onRemove={() => update('questions', draft.questions.filter((_, i) => i !== index))}
+                    />
                   ))}
                 </div>
                 <button
@@ -1372,6 +1469,7 @@ export function ScenarioBuilder() {
                     <span className="tiny muted">개념 {draft.concepts.filter((c) => c.label).length}개</span>
                     <span className="tiny muted">오개념 {draft.misconceptions.filter((m) => m.statement).length}개</span>
                     <span className="tiny muted">쪽지시험 {completeQuestions}/3문항 완성</span>
+                    <span className="tiny muted">도전 문제 {draft.studentQuestions.length}개</span>
                     <span className="tiny muted">{draft.estimatedMinutes}분</span>
                   </div>
                 </div>
@@ -1412,9 +1510,58 @@ export function ScenarioBuilder() {
                   </div>
                 </div>
 
+                <section>
+                  <div className="row row--between" style={{ gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                    <div>
+                      <h3 className="small" style={{ fontWeight: 800 }}>
+                        학생 도전 문제 ({draft.studentQuestions.length}/3)
+                      </h3>
+                      <p className="tiny muted" style={{ marginTop: 4 }}>
+                        수업이 끝난 뒤 학생이 리포트에서 직접 풉니다. 하니 쪽지시험과 별개이며, 이해도 점수에는 넣지 않아요.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn--sm"
+                      disabled={draft.studentQuestions.length >= 3}
+                      onClick={() =>
+                        update('studentQuestions', [
+                          ...draft.studentQuestions,
+                          newStudentQuestion('choice', draft.studentQuestions.length + 1),
+                        ])
+                      }
+                    >
+                      + 도전 문제 추가
+                    </button>
+                  </div>
+                  {draft.studentQuestions.length === 0 ? (
+                    <p className="small muted" style={{ marginTop: 10 }}>
+                      아직 없어요. 문제 제작소에서 문항을 보내거나 여기서 직접 추가할 수 있어요.
+                    </p>
+                  ) : (
+                    <div className="stack" style={{ marginTop: 10 }}>
+                      {draft.studentQuestions.map((question, index) => (
+                        <QuestionEditorCard
+                          key={question.id}
+                          question={question}
+                          index={index}
+                          onChange={(patch) => updateStudentQuestion(index, patch)}
+                          onChangeKind={(kind) => changeStudentQuestionKind(index, kind)}
+                          onRemove={() =>
+                            update(
+                              'studentQuestions',
+                              draft.studentQuestions.filter((_, i) => i !== index),
+                            )
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+
                 <div className="field">
                   <div className="row row--between">
-                    <label>전이 문항 (선택)</label>
+                    <label>전이 문항 (서술형, 선택)</label>
                     <button
                       type="button"
                       className="link-button"

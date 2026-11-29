@@ -11,6 +11,8 @@ import { failCallable } from '../shared/callable';
 import type {
   RetentionAnswerSaveRequest,
   RetentionAnswerSaveResponse,
+  StudentAnswersSaveRequest,
+  StudentAnswersSaveResponse,
   StudentReflectionSaveRequest,
   StudentReflectionSaveResponse,
   TeacherReviewSaveRequest,
@@ -185,6 +187,84 @@ export const saveTransferAnswer = onCall(
       return { saved: true };
     } catch (error) {
       failCallable(error, { fn: 'saveTransferAnswer', requestId, uid, startedAt });
+    }
+  },
+);
+
+export const saveStudentAnswers = onCall(
+  { ...BASE_OPTIONS, timeoutSeconds: 15 },
+  async (request): Promise<StudentAnswersSaveResponse> => {
+    const requestId = newRequestId();
+    const startedAt = Date.now();
+    const uid = request.auth?.uid;
+    try {
+      const profile = await requireStudent(uid);
+      const input = parseInput(
+        sessionInput.extend({
+          answers: z
+            .array(
+              z.object({
+                questionId: z.string().trim().min(1).max(40),
+                answer: z.string().trim().max(500),
+              }),
+            )
+            .min(1)
+            .max(5),
+        }),
+        request.data,
+      ) as StudentAnswersSaveRequest;
+      const session = await loadSession(input.sessionId);
+      if (session.studentUid !== profile.uid) throw appError('FORBIDDEN', undefined, requestId);
+      if (session.status !== 'report') {
+        throw appError('SESSION_CLOSED', '수업이 끝난 뒤에 도전 문제를 풀 수 있어요.', requestId);
+      }
+
+      const questions = session.scenarioSnapshot?.studentQuestions ?? [];
+      if (questions.length === 0) {
+        throw appError('INVALID_INPUT', '이 수업에는 도전 문제가 없어요.', requestId);
+      }
+
+      const questionById = new Map(questions.map((question) => [question.id, question]));
+      const answerById = new Map(input.answers.map((item) => [item.questionId, item.answer]));
+      if (answerById.size !== input.answers.length) {
+        throw appError('INVALID_INPUT', '같은 문제에 답이 두 번 들어 있어요.', requestId);
+      }
+      const unknown = [...answerById.keys()].filter((id) => !questionById.has(id));
+      if (unknown.length > 0) {
+        throw appError('INVALID_INPUT', '도전 문제를 다시 확인해 주세요.', requestId);
+      }
+      if (answerById.size !== questions.length) {
+        throw appError('INVALID_INPUT', '모든 도전 문제에 답해 주세요.', requestId);
+      }
+
+      const graded = questions.map((question) => {
+        const answer = (answerById.get(question.id) ?? '').trim();
+        return {
+          questionId: question.id,
+          answer,
+          correct: gradeQuizAnswer(question, answer),
+        };
+      });
+
+      await db.doc(`teachingSessions/${session.id}`).update({
+        studentAnswers: graded,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+
+      logEvent({
+        fn: 'saveStudentAnswers',
+        requestId,
+        uid,
+        durationMs: Date.now() - startedAt,
+        meta: { sessionId: session.id, questions: graded.length, correct: graded.filter((item) => item.correct).length },
+      });
+
+      return {
+        saved: true,
+        results: graded.map((item) => ({ questionId: item.questionId, correct: item.correct })),
+      };
+    } catch (error) {
+      failCallable(error, { fn: 'saveStudentAnswers', requestId, uid, startedAt });
     }
   },
 );
