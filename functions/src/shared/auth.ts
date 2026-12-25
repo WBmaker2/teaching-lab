@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { db } from './firebase';
 import { appError } from './errors';
 
@@ -35,11 +36,18 @@ export async function loadProfile(uid: string): Promise<UserProfile | null> {
   };
 }
 
-/** ADMIN_EMAILS 환경 변수에 등록된 마스터 이메일인지 확인한다. */
+/**
+ * 마스터(관리자) 이메일(소문자)의 SHA-256 값. 주소를 저장소에 남기지 않으려고 값만 둔다.
+ * 다른 사람을 더할 때는 배포하는 컴퓨터의 functions/.env에 ADMIN_EMAILS를 쓴다.
+ */
+const ADMIN_EMAIL_SHA256 = '53e4537aafeaab61d48bc4b9ab1e9f3a4bd6c9f816d58005e8383845cd2b627d';
+
+/** 등록된 마스터 이메일이거나 ADMIN_EMAILS 환경 변수에 있는 이메일인지 확인한다. */
 export function isAdminEmail(email?: string | null): boolean {
   if (!email) return false;
   const normalized = email.trim().toLowerCase();
   if (!normalized) return false;
+  if (createHash('sha256').update(normalized).digest('hex') === ADMIN_EMAIL_SHA256) return true;
   return (process.env.ADMIN_EMAILS ?? '')
     .split(',')
     .map((item) => item.trim().toLowerCase())

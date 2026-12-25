@@ -2,8 +2,8 @@
 
 ## 현재 마스터
 
-- `ketarou85@gmail.com`
-- `functions/.env.teaching-lab-wbmaker2`, `functions/.env.teaching-lab-wbmaker2-dev`의 `ADMIN_EMAILS`에 등록되어 있습니다.
+- 관리자 Google 계정 1개
+- `functions/src/shared/auth.ts`에 이메일의 SHA-256 값으로 등록되어 있습니다. 주소는 저장소에 적지 않습니다.
 - 마스터로 로그인하면 상단 메뉴에 **관리**가 나타나고, 로그인 직후 `/teacher/admin`으로 이동합니다.
 
 ## 관리자 페이지에서 할 수 있는 일
@@ -16,18 +16,18 @@
 | 삭제 | 허용 목록 문서를 지우고 연결된 프로필을 `active: false`로 표시합니다. 다시 추가하면 같은 기록으로 이어갈 수 있습니다. |
 
 - 삭제해도 학급·학생·수업 기록은 지우지 않습니다.
-- 마스터 본인과 `ADMIN_EMAILS`에 등록된 관리자 계정은 이 화면에서 중지·삭제할 수 없습니다.
-- 모든 동작은 서버에서 `ADMIN_EMAILS`를 다시 확인합니다.
+- 마스터 본인과 등록된 관리자 계정은 이 화면에서 중지·삭제할 수 없습니다.
+- 모든 동작은 서버에서 마스터 여부를 다시 확인합니다.
 
 ## 서버 보호 방식
 
-1. `teacherSignIn`은 `ADMIN_EMAILS`에 있으면 `role: 'admin'`, 아니면 `teacherAllowlist`가 `active: true`일 때만 `role: 'teacher'`로 로그인시킵니다.
-2. `requireAdmin`은 `users` 프로필의 역할과 `ADMIN_EMAILS`를 모두 확인합니다.
+1. `teacherSignIn`은 마스터이면 `role: 'admin'`, 아니면 `teacherAllowlist`가 `active: true`일 때만 `role: 'teacher'`로 로그인시킵니다.
+2. `requireAdmin`은 `users` 프로필의 역할과 마스터 여부를 모두 확인합니다.
 3. `requireTeacher`는 선생님 호출마다 `teacherAllowlist`의 `active`를 확인합니다. 그래서 관리자가 중지·삭제하면 다음 요청부터 바로 막힙니다.
 
 ## 마스터를 바꾸거나 추가하려면
 
-1. `functions/.env.teaching-lab-wbmaker2`와 `functions/.env.teaching-lab-wbmaker2-dev`의 `ADMIN_EMAILS`를 고칩니다. 쉼표로 여러 명을 둘 수 있습니다.
+1. 추가할 때는 배포하는 컴퓨터의 `functions/.env`(커밋 금지)에 `ADMIN_EMAILS`를 적습니다. 쉼표로 여러 명을 둘 수 있습니다. 바꿀 때는 `functions/src/shared/auth.ts`의 `ADMIN_EMAIL_SHA256`을 새 이메일(소문자)의 SHA-256 값으로 고칩니다.
 2. Functions를 배포합니다.
    ```bash
    npm run deploy:dev

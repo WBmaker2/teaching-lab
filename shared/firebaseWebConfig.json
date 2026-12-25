@@ -1,0 +1,20 @@
+{
+  "dev": {
+    "apiKey": "AIzaSyAaru6dtU0sfWR9SouebMS74tncok5ZWPo",
+    "authDomain": "teaching-lab-wbmaker2-dev.firebaseapp.com",
+    "projectId": "teaching-lab-wbmaker2-dev",
+    "storageBucket": "teaching-lab-wbmaker2-dev.firebasestorage.app",
+    "messagingSenderId": "978157373703",
+    "appId": "1:978157373703:web:0e55a30c2cde711b0edda2",
+    "recaptchaSiteKey": "6LcJlTYuAAAAAOjGBZT5qIjUH6_RO83-Bw9_bj_Q"
+  },
+  "prod": {
+    "apiKey": "AIzaSyCjdMjzjhz8Qmr6dQs5pYOCKSN5PKoQIfQ",
+    "authDomain": "teaching-lab-wbmaker2.firebaseapp.com",
+    "projectId": "teaching-lab-wbmaker2",
+    "storageBucket": "teaching-lab-wbmaker2.firebasestorage.app",
+    "messagingSenderId": "511057971921",
+    "appId": "1:511057971921:web:e06ef7e0b41ead4aa213f0",
+    "recaptchaSiteKey": "6LfRCzYuAAAAAHyvxWFn68r2Qa5LaqH57RgeZ6ic"
+  }
+}

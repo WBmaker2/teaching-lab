@@ -26,13 +26,10 @@
 ## 2. 저장소 설정
 
 - `.firebaserc` — `default`/`prod`는 운영, `dev`는 개발 프로젝트
-- `.env` — 로컬 에뮬레이터용 공통 설정
-- `.env.development` — `npm run dev`가 에뮬레이터를 쓰도록 설정
-- `.env.dev` — dev 클라우드 빌드 (`vite build --mode dev`)
-- `.env.production` — prod 클라우드 빌드 (`vite build --mode production`)
-- `functions/.env` — 공통 Functions 설정
-- `functions/.env.teaching-lab-wbmaker2-dev` — dev 예산·보존 기간
-- `functions/.env.teaching-lab-wbmaker2` — prod 예산·보존 기간
+- `shared/firebaseWebConfig.json` — dev·prod의 공개용 Firebase 웹 설정 (`--mode dev`만 dev를 사용)
+- `functions/src/shared/projectSettings.ts` — dev·prod의 예산·한도·보존 기간·App Check 설정
+- `functions/.env` — 배포하는 컴퓨터에만 두는 추가 Functions 설정 (커밋 금지)
+- `.env.local` — 로컬에서만 바꾸는 값 (커밋 금지, `npm run dev`는 기본으로 에뮬레이터 사용)
 - `.env.loadtest.local` — dev 부하 테스트용 App Check 디버그 토큰 (커밋 금지)
 
 ## 3. 자주 쓰는 명령
