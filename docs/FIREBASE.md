@@ -83,7 +83,7 @@ PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH npm run test:rules
 - **prod·dev 모두 Functions 강제 켜짐** (`ENFORCE_APP_CHECK=1`, `enforceAppCheck: true`)
 - 웹 앱: Teaching Lab Web (prod), Teaching Lab Dev Web (dev)
 - 제공업체: Fraud Defense (구 reCAPTCHA Enterprise)
-- 사이트 키: `VITE_RECAPTCHA_SITE_KEY` (공개 값, `.env.dev`/`.env.production`에 각각 저장)
+- 사이트 키: `VITE_RECAPTCHA_SITE_KEY` (공개 값, `shared/firebaseWebConfig.json`에 저장)
 - 에뮬레이터: App Check를 건너뛰고 `FUNCTIONS_EMULATOR=true`일 때 서버 강제도 해제
 - 클라이언트는 App Check 초기화 후 Callable 헤더(`X-Firebase-AppCheck`)를 전송
 - 첫 호출 경합을 막기 위해 모든 Callable 호출 전에 `getToken()`으로 토큰을 확보

@@ -21,7 +21,7 @@ import { getFirebaseCliToken } from './firebase-token.mjs';
 
 const root = new URL('..', import.meta.url);
 const env = {};
-for (const file of ['.env.dev', '.env.loadtest.local']) {
+for (const file of ['.env.loadtest.local']) {
   try {
     const text = readFileSync(new URL(file, root), 'utf8');
     for (const line of text.split('\n')) {
@@ -36,9 +36,10 @@ for (const file of ['.env.dev', '.env.loadtest.local']) {
   }
 }
 
-const PROJECT = env.VITE_FIREBASE_PROJECT_ID ?? 'teaching-lab-wbmaker2-dev';
-const API_KEY = env.VITE_FIREBASE_API_KEY;
-const APP_ID = env.VITE_FIREBASE_APP_ID;
+const { dev: webConfig } = JSON.parse(readFileSync(new URL('shared/firebaseWebConfig.json', root), 'utf8'));
+const PROJECT = env.VITE_FIREBASE_PROJECT_ID ?? webConfig.projectId;
+const API_KEY = env.VITE_FIREBASE_API_KEY ?? webConfig.apiKey;
+const APP_ID = env.VITE_FIREBASE_APP_ID ?? webConfig.appId;
 const DEBUG_TOKEN = env.LOADTEST_APP_CHECK_DEBUG_TOKEN;
 const CLASS_CODE = env.LOADTEST_CLASS_CODE ?? 'DEMO01';
 const SCENARIO_ID = env.LOADTEST_SCENARIO_ID ?? 'fraction-size';

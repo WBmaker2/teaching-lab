@@ -8,19 +8,20 @@ import {
   ReCaptchaEnterpriseProvider,
   type AppCheck,
 } from 'firebase/app-check';
+import webConfig from '../../shared/firebaseWebConfig.json';
 
+// 공개용 웹 설정이다. 비밀이 아니며 접근 제한은 Firestore 규칙과 App Check가 맡는다.
+// `vite build --mode dev`만 dev 프로젝트를 쓰고, 나머지는 운영 프로젝트를 쓴다.
+const defaults = import.meta.env.MODE === 'dev' ? webConfig.dev : webConfig.prod;
+const env = import.meta.env;
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: env.VITE_FIREBASE_API_KEY || defaults.apiKey,
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || defaults.authDomain,
+  projectId: env.VITE_FIREBASE_PROJECT_ID || defaults.projectId,
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || defaults.storageBucket,
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || defaults.messagingSenderId,
+  appId: env.VITE_FIREBASE_APP_ID || defaults.appId,
 };
-
-if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
-  throw new Error('Firebase 웹 설정이 없습니다. .env 파일을 확인해 주세요.');
-}
 
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
@@ -28,8 +29,9 @@ const globalFlags = globalThis as typeof globalThis & {
   __teachingLabEmulatorsConnected__?: boolean;
   __teachingLabAppCheckInitialized__?: boolean;
 };
-const useEmulators = import.meta.env.VITE_USE_EMULATORS === '1';
-const recaptchaSiteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+// `npm run dev`(development)는 기본으로 에뮬레이터에 연결한다.
+const useEmulators = (env.VITE_USE_EMULATORS ?? (env.MODE === 'development' ? '1' : '0')) === '1';
+const recaptchaSiteKey = env.VITE_RECAPTCHA_SITE_KEY || defaults.recaptchaSiteKey;
 
 // App Check는 다른 Firebase 서비스보다 먼저 초기화한다.
 // 에뮬레이터는 App Check를 지원하지 않으므로 로컬에서는 건너뛴다.

@@ -1,3 +1,5 @@
+import './projectSettings';
+
 export const REGION = 'asia-northeast3';
 
 /**
