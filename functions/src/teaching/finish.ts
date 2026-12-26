@@ -10,7 +10,7 @@ import { AI_OPTIONS } from '../shared/options';
 import { parseInput, teachingFinishSchema } from '../shared/validate';
 import { failCallable, isAiFailure } from '../shared/callable';
 import { reserveQuota } from '../shared/quota';
-import { isMockMode } from '../ai/opencode';
+import { getClassroomAiAccess, type AiAccess } from '../ai/access';
 import { callStructured } from '../ai/parse';
 import {
   evaluationSchema,
@@ -121,6 +121,7 @@ function normalizeEvaluation(
 }
 
 async function evaluateExplanation(args: {
+  access: AiAccess;
   scenario: TeachingScenario;
   turns: TeachingTurn[];
   sessionId: string;
@@ -128,9 +129,9 @@ async function evaluateExplanation(args: {
   uid: string;
   deadlineAt: number;
 }): Promise<TeachingEvaluation> {
-  const { scenario, turns, sessionId, requestId, uid } = args;
+  const { access, scenario, turns, sessionId, requestId, uid } = args;
   const studentTexts = studentTextsOf(turns);
-  if (isMockMode()) return mockEvaluation(scenario, studentTexts);
+  if (access.mock) return mockEvaluation(scenario, studentTexts);
 
   const prompt = evaluateTemplate
     .replaceAll('{{concepts}}', conceptsForPrompt(scenario.keyConcepts))
@@ -138,6 +139,7 @@ async function evaluateExplanation(args: {
     .replaceAll('{{studentText}}', studentExplanationBlock(turns));
 
   const parsed = await callStructured({
+    apiKey: access.apiKey,
     schema: evaluationSchema,
     messages: [
       {
@@ -163,6 +165,7 @@ function isQuizRefusal(answer: string): boolean {
 }
 
 async function askHaniQuiz(args: {
+  access: AiAccess;
   scenario: TeachingScenario;
   turns: TeachingTurn[];
   sessionId: string;
@@ -170,9 +173,9 @@ async function askHaniQuiz(args: {
   uid: string;
   deadlineAt: number;
 }): Promise<HaniQuizAnswerPayload> {
-  const { scenario, turns, sessionId, requestId, uid } = args;
+  const { access, scenario, turns, sessionId, requestId, uid } = args;
   const studentTexts = studentTextsOf(turns);
-  if (isMockMode()) return mockQuizAnswers(scenario, studentTexts);
+  if (access.mock) return mockQuizAnswers(scenario, studentTexts);
 
   const prompt = quizTemplate
     .replaceAll('{{concepts}}', conceptsForPrompt(scenario.keyConcepts))
@@ -189,6 +192,7 @@ async function askHaniQuiz(args: {
   ];
 
   const first: QuizAnswerParsed = await callStructured({
+    apiKey: access.apiKey,
     schema: quizAnswerSchema,
     messages,
     sessionId,
@@ -223,6 +227,7 @@ async function askHaniQuiz(args: {
       `다시 답할 문항: ${missing.map((question) => question.id).join(', ')}`,
     ].join('\n');
     const retry = await callStructured({
+      apiKey: access.apiKey,
       schema: quizAnswerSchema,
       messages: [
         messages[0],
@@ -268,6 +273,7 @@ async function askHaniQuiz(args: {
 }
 
 async function gradeShortAnswers(args: {
+  access: AiAccess;
   scenario: TeachingScenario;
   quiz: HaniQuizResult[];
   evaluation: TeachingEvaluation;
@@ -277,7 +283,7 @@ async function gradeShortAnswers(args: {
   deadlineAt: number;
 }): Promise<HaniQuizResult[]> {
   const candidates = args.quiz.filter((item) => item.kind === 'short' && !item.correct);
-  if (candidates.length === 0 || !args.evaluation.concepts.some((concept) => concept.level > 0)) {
+  if (args.access.mock || candidates.length === 0 || !args.evaluation.concepts.some((concept) => concept.level > 0)) {
     return args.quiz;
   }
 
@@ -302,6 +308,7 @@ async function gradeShortAnswers(args: {
 
   try {
     const parsed = await callStructured({
+      apiKey: args.access.apiKey,
       schema: shortAnswerGradeSchema,
       messages: [
         {
@@ -387,7 +394,8 @@ export const teachingFinish = onCall(
         .map((doc) => ({ ...(doc.data() as TeachingTurn), id: doc.id }))
         .sort((a, b) => compareTurnIds(a.id, b.id));
 
-      const mock = isMockMode();
+      const access = await getClassroomAiAccess(session.classroomId);
+      const mock = access.mock;
       await reserveQuota(profile.uid, 'student', mock);
       if (!mock) await reserveQuota(profile.uid, 'student', false);
 
@@ -397,6 +405,7 @@ export const teachingFinish = onCall(
       // 평가와 쪽지시험은 서로 독립적이므로 병렬로 실행해 대기 시간을 줄인다.
       const [evaluationResult, answersResult] = await Promise.allSettled([
         evaluateExplanation({
+          access,
           scenario,
           turns,
           sessionId: sessionRef.id,
@@ -405,6 +414,7 @@ export const teachingFinish = onCall(
           deadlineAt: startedAt + 160_000,
         }),
         askHaniQuiz({
+          access,
           scenario,
           turns,
           sessionId: sessionRef.id,
@@ -439,6 +449,7 @@ export const teachingFinish = onCall(
         evaluation.concepts.some((concept) => concept.level > 0);
       if (needsShortGrading) await reserveQuota(profile.uid, 'student', false);
       const quiz = await gradeShortAnswers({
+        access,
         scenario,
         quiz: exactQuiz,
         evaluation,

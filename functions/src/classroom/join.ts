@@ -33,7 +33,7 @@ export const joinClass = onCall(
       const nickname = input.nickname.trim().replace(/\s+/g, ' ');
 
       const existing = await loadProfile(uid);
-      if (existing?.role === 'teacher' || existing?.role === 'admin') {
+      if (existing?.role === 'teacher') {
         throw appError('FORBIDDEN', '선생님 계정으로는 학급에 입장할 수 없어요.', requestId);
       }
       if (existing?.classroomId) {

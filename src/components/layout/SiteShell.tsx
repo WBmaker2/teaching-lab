@@ -48,7 +48,7 @@ export function SiteHeader({ mode }: { mode: 'landing' | 'student' | 'teacher' }
                   선생님께
                 </a>
                 <Link className="nav-link" to="/login">
-                  교사 로그인
+                  교사 시작
                 </Link>
               </nav>
               <div className="header-actions">
@@ -110,14 +110,6 @@ export function SiteHeader({ mode }: { mode: 'landing' | 'student' | 'teacher' }
                 >
                   문제 제작소
                 </NavLink>
-                {profile?.role === 'admin' && (
-                  <NavLink
-                    className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`}
-                    to="/teacher/admin"
-                  >
-                    관리
-                  </NavLink>
-                )}
                 <NavLink
                   className={({ isActive }) => `nav-link${isActive ? ' is-active' : ''}`}
                   to="/teacher/settings"
@@ -128,7 +120,7 @@ export function SiteHeader({ mode }: { mode: 'landing' | 'student' | 'teacher' }
               <div className="header-actions">
                 <span className="role-badge role-badge--teacher">
                   <span className="role-badge__dot" aria-hidden="true" />
-                  {profile?.role === 'admin' ? '관리자' : '교사'}
+                  교사
                 </span>
                 <button
                   type="button"
@@ -166,7 +158,7 @@ export function SiteFooter({ teacher = false }: { teacher?: boolean }) {
                 업데이트 내역
               </button>
               <Link className="link-button" to={teacher ? '/teacher' : '/login'}>
-                {teacher ? '대시보드' : '교사 로그인'}
+                {teacher ? '대시보드' : '교사 시작'}
               </Link>
               <Link className="link-button" to="/privacy">
                 개인정보

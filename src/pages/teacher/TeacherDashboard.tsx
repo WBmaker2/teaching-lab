@@ -12,6 +12,7 @@ import { db } from '../../lib/firebase';
 import { api } from '../../lib/functions';
 import { toAppError } from '../../lib/errors';
 import { dateLabel, scoreBand, sessionStatusLabel } from '../../lib/profile';
+import type { AiKeyStatusResponse } from '../../../shared/contracts/teacher';
 import type { TeachingScenario, TeachingSession } from '../../../shared/contracts/teaching';
 
 interface ClassroomData {
@@ -36,6 +37,21 @@ export function TeacherDashboard() {
   const [paused, setPaused] = useState(false);
   const [pauseSaving, setPauseSaving] = useState(false);
   const [pauseError, setPauseError] = useState('');
+  const [aiKeyStatus, setAiKeyStatus] = useState<AiKeyStatusResponse | null>(null);
+
+  useEffect(() => {
+    if (!profile || profile.role !== 'teacher') return undefined;
+    let active = true;
+    api
+      .aiKeyStatus()
+      .then((result) => {
+        if (active) setAiKeyStatus(result);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [profile]);
 
   useEffect(() => {
     if (!profile?.classroomId) {
@@ -197,6 +213,16 @@ export function TeacherDashboard() {
           {pauseError && (
             <div style={{ marginBottom: 18 }}>
               <Alert>{pauseError}</Alert>
+            </div>
+          )}
+          {aiKeyStatus && !aiKeyStatus.configured && !aiKeyStatus.mockMode && (
+            <div style={{ marginBottom: 18 }}>
+              <Alert variant="sun">
+                Gemini API 키가 연결되지 않았어요. AI 수업과 문제 생성을 쓰려면 먼저 키를 연결해 주세요.{' '}
+                <Link to="/teacher/settings" className="btn btn--primary btn--sm btn-pulse">
+                  Gemini 키 연결하기
+                </Link>
+              </Alert>
             </div>
           )}
 

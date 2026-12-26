@@ -8,7 +8,7 @@ import { AI_OPTIONS } from '../shared/options';
 import { parseInput } from '../shared/validate';
 import { failCallable, isAiFailure } from '../shared/callable';
 import { reserveQuota } from '../shared/quota';
-import { isMockMode } from '../ai/opencode';
+import { getTeacherAiAccess } from '../ai/access';
 import { callStructured } from '../ai/parse';
 import { SUBJECTS } from '../../../shared/contracts/teaching';
 import type {
@@ -193,10 +193,11 @@ export const scenarioQuizDraft = onCall(
     try {
       const profile = await requireTeacher(uid);
       const input = parseInput(inputSchema, request.data) as ScenarioQuizDraftRequest;
-      const mock = isMockMode();
+      const access = await getTeacherAiAccess(profile.uid);
+      const mock = access.mock;
       await reserveQuota(profile.uid, 'teacher', mock);
 
-      if (mock) {
+      if (access.mock) {
         const fallback = mockQuiz(input);
         logEvent({
           fn: 'scenarioQuizDraft',
@@ -210,6 +211,7 @@ export const scenarioQuizDraft = onCall(
 
       try {
         const parsed = await callStructured({
+          apiKey: access.apiKey,
           schema: generatedSchema,
           messages: [
             {

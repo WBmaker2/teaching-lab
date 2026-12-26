@@ -23,9 +23,17 @@ export function failCallable(
   throw appError('INTERNAL', undefined, context.requestId);
 }
 
-/** AI 호출 실패(AI_EMPTY, AI_INVALID_JSON, AI_UNAVAILABLE 등)만 폴백 대상으로 판별한다. */
+/**
+ * AI 호출 실패(AI_EMPTY, AI_INVALID_JSON, AI_UNAVAILABLE, AI_BUSY)만 폴백 대상으로 판별한다.
+ * 키가 없거나 유효하지 않은 경우(AI_KEY_*)는 폴백하지 않고 사용자에게 설정을 안내한다.
+ */
 export function isAiFailure(error: unknown): boolean {
   if (!(error instanceof HttpsError)) return false;
   const details = error.details as { appCode?: string } | undefined;
-  return typeof details?.appCode === 'string' && details.appCode.startsWith('AI_');
+  return (
+    typeof details?.appCode === 'string' &&
+    details.appCode.startsWith('AI_') &&
+    details.appCode !== 'AI_KEY_REQUIRED' &&
+    details.appCode !== 'AI_KEY_INVALID'
+  );
 }

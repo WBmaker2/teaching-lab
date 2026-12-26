@@ -9,9 +9,10 @@
 - [ ] `cd functions && npm run typecheck` 통과
 - [ ] `firestore.rules`, `firestore.indexes.json` 함께 배포
 - [ ] `VITE_FIREBASE_PROJECT_ID`가 prod인지 확인
-- [ ] Functions Secret `OPENCODE_API_KEY` 존재
-- [ ] `OPENCODE_MOCK`이 prod에 설정되어 있지 않음
-- [ ] 배포 후 교사 설정 → **AI 상태 확인·웜업**에서 `live · 실제 AI 연결이 정상` 확인
+- [ ] Functions Secret `AI_KEY_ENCRYPTION_KEY` 존재 (dev·prod 서로 다른 값)
+- [ ] `AI_MOCK`이 prod에 설정되어 있지 않음
+- [ ] Firebase Authentication에서 Google 로그인 제공자 사용 안 함 확인
+- [ ] 배포 후 교사 설정 → **내 Gemini API 키 연결** → **연결 테스트**에서 정상 확인
 
 ## 2. 30명 파일럿 현장
 
@@ -21,7 +22,7 @@
 - [ ] 학급 코드·QR 출력
 - [ ] 종이 설명 카드(대체 활동) 준비
 - [ ] 교사 기기에서 대시보드와 세션 리포트 미리 열기
-- [ ] AI 상태 확인·웜업 1회 실행
+- [ ] 교사 Gemini 키 연결·연결 테스트 1회 실행
 - [ ] 공개 시나리오는 파일럿 중 수정하지 않음
 
 ### 수업 중
@@ -32,7 +33,7 @@
 
 ### 수업 후
 - [ ] CSV로 세션 기록 백업
-- [ ] 교사 설정 → AI 사용량·비용 확인
+- [ ] 교사 설정 → AI 사용량·예상 원가 확인
 - [ ] 잠정 결과 세션의 루브릭 확인·승인
 - [ ] 학생 소감 3~5명 수집
 - [ ] `docs/UPDATELOG.md`에 결과 기록
@@ -45,7 +46,8 @@
 | AI 폴백 발생 | 수업은 계속 진행. 학생 리포트에 ‘잠정 결과’ 배너 표시. 교사가 확인·승인 |
 | Functions 401 | App Check 토큰 문제. 새로고침 후 재시도. 지속되면 Hosting 이전 릴리스로 롤백 |
 | 배포 오류 | Firebase Hosting 이전 릴리스로 롤백, Functions는 직전 정상 버전 재배포 |
-| 예산 초과 | AI 기능이 멈춤. `system/aiBudget` 확인 후 필요 시 예산 상향 |
+| Gemini 키 오류 | 교사 설정에서 키 재확인·재연결. 학생에게는 선생님께 알리라고 안내 |
+| Gemini 할당량 초과(429) | 잠시 후 재시도. 계속되면 Google AI Studio 사용량·결제 확인 |
 
 ## 4. App Check를 Firestore·Storage까지 확장
 
@@ -67,7 +69,7 @@ App Check는 현재 Functions에 강제되어 있다. **2026-11-29 prod Cloud Fi
 - `teachingReply` p95 15초 초과
 - `teachingFinish` p95 90초 초과
 - `ai_fallback` 플래그 세션 비율 10% 초과
-- `system/aiBudget.costUsd`가 월 예산의 80% 초과
+- `AI_KEY_INVALID` 오류 비율 5분간 5% 초과
 
 Cloud Console → Monitoring → Alerting에서 위 조건으로 정책을 만들거나, 운영 담당자가 매일 로그를 확인한다.
 

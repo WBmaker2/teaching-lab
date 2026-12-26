@@ -7,8 +7,7 @@ import { logEvent } from '../shared/logger';
 import { BASE_OPTIONS } from '../shared/options';
 import { parseInput } from '../shared/validate';
 import { failCallable } from '../shared/callable';
-import { kstMonth } from '../shared/time';
-import { monthlyBudgetLimit } from '../shared/usage';
+import { kstDate, kstMonth } from '../shared/time';
 import type {
   UsageSummaryRequest,
   UsageSummaryResponse,
@@ -46,7 +45,6 @@ export const teacherUsageSummary = onCall(
           promptTokens: 0,
           completionTokens: 0,
           monthCostUsd: 0,
-          monthBudgetUsd: monthlyBudgetLimit(),
           byDay: [],
           byFeature: [],
           bySession: [],
@@ -58,15 +56,19 @@ export const teacherUsageSummary = onCall(
       ) as UsageSummaryRequest;
       const days = input.days ?? 30;
       const start = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const month = kstMonth();
+      const monthStart = new Date(`${month}-01T00:00:00+09:00`);
+      const queryStart = monthStart < start ? monthStart : start;
       const snap = await db
         .collection('aiUsageEvents')
         .where('classroomId', '==', profile.classroomId)
-        .where('createdAt', '>=', start)
+        .where('createdAt', '>=', queryStart)
         .limit(2000)
         .get();
 
       let calls = 0;
       let costUsd = 0;
+      let monthCostUsd = 0;
       let promptTokens = 0;
       let completionTokens = 0;
       const byDay = new Map<string, UsageDayRow>();
@@ -77,12 +79,15 @@ export const teacherUsageSummary = onCall(
         const data = doc.data();
         const docCalls = 1;
         const docCost = Number(data.costUsd ?? 0);
+        const createdAt = data.createdAt as { toDate?: () => Date } | undefined;
+        const createdDate = typeof createdAt?.toDate === 'function' ? createdAt.toDate() : null;
+        const date = createdDate ? kstDate(createdDate) : 'unknown';
+        if (date.startsWith(month)) monthCostUsd += docCost;
+        if (createdDate && createdDate < start) continue;
         calls += docCalls;
         costUsd += docCost;
         promptTokens += Number(data.promptTokens ?? 0);
         completionTokens += Number(data.completionTokens ?? 0);
-        const createdAt = data.createdAt as { toDate?: () => Date } | undefined;
-        const date = typeof createdAt?.toDate === 'function' ? createdAt.toDate().toISOString().slice(0, 10) : 'unknown';
         addToMap(byDay, date, docCalls, docCost, () => ({ date, calls: 0, costUsd: 0 }));
         const feature = String(data.feature ?? 'unknown');
         addToMap(byFeature, feature, docCalls, docCost, () => ({ feature, calls: 0, costUsd: 0 }));
@@ -95,10 +100,6 @@ export const teacherUsageSummary = onCall(
           addToMap(bySession, sessionId, docCalls, docCost, () => ({ sessionId, calls: 0, costUsd: 0 }));
         }
       }
-
-      const budgetSnap = await db.doc('system/aiBudget').get();
-      const budget = budgetSnap.exists ? budgetSnap.data() ?? {} : {};
-      const monthCostUsd = budget.month === kstMonth() ? Number(budget.costUsd ?? 0) : 0;
 
       const sortByDate = (a: UsageDayRow, b: UsageDayRow) => a.date.localeCompare(b.date);
       const sortByCost = (a: { costUsd: number }, b: { costUsd: number }) => b.costUsd - a.costUsd;
@@ -118,7 +119,6 @@ export const teacherUsageSummary = onCall(
         promptTokens,
         completionTokens,
         monthCostUsd: Math.round(monthCostUsd * 1_000_000) / 1_000_000,
-        monthBudgetUsd: monthlyBudgetLimit(),
         byDay: [...byDay.values()].sort(sortByDate),
         byFeature: [...byFeature.values()].sort(sortByCost),
         bySession: [...bySession.values()].sort(sortByCost).slice(0, 20),

@@ -197,7 +197,7 @@ export function FactoryEditor() {
         difficulty,
         ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
       });
-      const mockNote = result.mock ? ' AI 키가 없어 예시 문제로 만들었어요.' : '';
+      const mockNote = result.mock ? ' AI 응답 대신 예시 문제로 만들었어요.' : '';
       const rejectedNote = result.rejected.length ? ` (${result.rejected.length}개 제외)` : '';
       setMessage(`문제 ${result.questions.length}개를 만들었어요.${rejectedNote}${mockNote}`);
       setReloadKey((key) => key + 1);

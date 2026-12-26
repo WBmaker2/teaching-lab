@@ -10,7 +10,7 @@ import { AI_OPTIONS } from '../shared/options';
 import { parseInput } from '../shared/validate';
 import { failCallable, isAiFailure } from '../shared/callable';
 import { reserveQuota } from '../shared/quota';
-import { isMockMode } from '../ai/opencode';
+import { getTeacherAiAccess } from '../ai/access';
 import { callStructured } from '../ai/parse';
 import { mockFactoryQuestions } from './mock';
 import {
@@ -110,14 +110,16 @@ export const factoryGenerate = onCall(
       const existingSnap = await bankRef.collection('questions').get();
       const existingTexts = existingSnap.docs.map((doc) => String(doc.data().text ?? ''));
 
-      let mock = isMockMode();
+      const access = await getTeacherAiAccess(profile.uid);
+      let mock = access.mock;
       await reserveQuota(profile.uid, 'teacher', mock);
       let rawQuestions: GeneratedQuestion[] = [];
-      if (mock) {
+      if (access.mock) {
         rawQuestions = mockFactoryQuestions(bank.sourceText, input.count);
       } else {
         try {
           const parsed = await callStructured({
+            apiKey: access.apiKey,
             schema: generatedSchema,
             messages: [
               {

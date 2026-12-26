@@ -9,6 +9,7 @@ import { BASE_OPTIONS } from '../shared/options';
 import { parseInput } from '../shared/validate';
 import { failCallable } from '../shared/callable';
 import { deleteSessionData } from '../teaching/deleteData';
+import { deleteUserApiKey } from '../ai/keyStore';
 import type { DataDeletionRequest, DataDeletionResponse } from '../../../shared/contracts/teacher';
 
 export const requestDataDeletion = onCall(
@@ -24,7 +25,7 @@ export const requestDataDeletion = onCall(
         request.data ?? {},
       ) as DataDeletionRequest;
 
-      if (profile.role === 'teacher' || profile.role === 'admin') {
+      if (profile.role === 'teacher') {
         await db.collection('dataDeletionRequests').add({
           uid: profile.uid,
           email: profile.email ?? '',
@@ -70,6 +71,7 @@ export const requestDataDeletion = onCall(
       }
 
       await db.doc(`users/${profile.uid}`).delete();
+      await deleteUserApiKey(profile.uid).catch(() => undefined);
       await auth.deleteUser(profile.uid).catch(() => undefined);
 
       logEvent({ fn: 'requestDataDeletion', requestId, uid, durationMs: Date.now() - startedAt, meta: { mode: 'student', sessions: snap.size } });

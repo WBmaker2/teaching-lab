@@ -13,15 +13,15 @@
 | Hosting | https://teaching-lab-wbmaker2-dev.web.app | https://teaching-lab-wbmaker2.web.app |
 | Firestore | `asia-northeast3` | `asia-northeast3` |
 | Functions | `asia-northeast3` | `asia-northeast3` |
-| 인증 | 익명 + Google | 익명 + Google |
+| 인증 | 익명(학생·선생님) + 제미나이 API key | 익명(학생·선생님) + 제미나이 API key |
 | App Check | reCAPTCHA Enterprise, Functions 강제 | reCAPTCHA Enterprise, Functions 강제 |
-| AI 키 | Secret Manager `OPENCODE_API_KEY` | Secret Manager `OPENCODE_API_KEY` |
-| AI 월 예산 | $10 | $60 |
+| AI | 선생님별 Gemini 3.5 Flash-Lite BYOK (암호화 저장) | 선생님별 Gemini 3.5 Flash-Lite BYOK (암호화 저장) |
+| AI 일일 한도 | 학생 40회 · 교사 100회 | 학생 40회 · 교사 100회 |
 | 대화 보존 | 7일 | 30일 |
 | 데이터 | 데모 학급·시험 데이터 | 실제 학급만 |
 
-> dev와 prod는 Secret Manager의 키 값이 같은 버전을 복사해 사용합니다. 예산 캡은 분리되어 있지만,
-> 키 자체를 완전히 격리하려면 OpenCode에서 dev 전용 키를 발급해 교체하는 것을 권장합니다.
+> Gemini API 키는 각 선생님이 설정 화면에서 직접 연결하고, 암호화해 Firestore `aiKeys/{uid}` 에 저장합니다.
+> Secret Manager에는 키 암호화용 `AI_KEY_ENCRYPTION_KEY` 만 두며 dev와 prod에 서로 다른 값을 씁니다.
 
 ## 2. 저장소 설정
 
@@ -31,8 +31,8 @@
 - `.env.dev` — dev 클라우드 빌드 (`vite build --mode dev`)
 - `.env.production` — prod 클라우드 빌드 (`vite build --mode production`)
 - `functions/.env` — 공통 Functions 설정
-- `functions/.env.teaching-lab-wbmaker2-dev` — dev 예산·보존 기간
-- `functions/.env.teaching-lab-wbmaker2` — prod 예산·보존 기간
+- `functions/.env.teaching-lab-wbmaker2-dev` — dev 보존 기간·일일 한도
+- `functions/.env.teaching-lab-wbmaker2` — prod 보존 기간·일일 한도
 - `.env.loadtest.local` — dev 부하 테스트용 App Check 디버그 토큰 (커밋 금지)
 
 ## 3. 자주 쓰는 명령
@@ -47,15 +47,15 @@ npm run seed
 npm run build:dev
 npm run deploy:dev
 npm run deploy:hosting:dev
-npm run seed:dev -- --teacher=teacher@school.kr
-npm run teacher:dev -- teacher@school.kr
+npm run seed:dev -- --teacher=teacher@example.com
+npm run teacher:dev -- teacher@example.com
 
 # prod
 npm run build:prod
 npm run deploy:prod
 npm run deploy:hosting:prod
-npm run seed:prod -- --teacher=teacher@school.kr
-npm run teacher:prod -- teacher@school.kr
+npm run seed:prod -- --teacher=teacher@example.com
+npm run teacher:prod -- teacher@example.com
 
 # 테스트
 npm test
@@ -67,13 +67,16 @@ npm run test:rules
 
 ## 4. Secret Manager
 
+Gemini API 키는 Secret Manager에 두지 않습니다. 선생님이 설정 화면에서 연결한 키를 암호화·복호화하는 비밀값만 둡니다.
+
 ```bash
-firebase functions:secrets:set OPENCODE_API_KEY --project teaching-lab-wbmaker2-dev
-firebase functions:secrets:set OPENCODE_API_KEY --project teaching-lab-wbmaker2
+firebase functions:secrets:set AI_KEY_ENCRYPTION_KEY --project teaching-lab-wbmaker2-dev
+firebase functions:secrets:set AI_KEY_ENCRYPTION_KEY --project teaching-lab-wbmaker2
 ```
 
-- 운영 키를 교체할 때는 prod만 재배포합니다.
-- dev 키를 별도로 발급하면 개발 키 유출이 운영에 영향을 주지 않습니다.
+- 값은 `openssl rand -base64 32` 처럼 충분히 긴 임의 문자열로 만듭니다. dev와 prod에 서로 다른 값을 씁니다.
+- 이 값을 바꾸면 기존에 저장된 선생님 키를 복호화할 수 없으므로, 선생님이 키를 다시 연결해야 합니다.
+- 이전 OpenCode DeepSeek 키는 dev·prod에서 삭제 완료했습니다.
 
 ## 5. App Check
 
@@ -88,8 +91,8 @@ firebase functions:secrets:set OPENCODE_API_KEY --project teaching-lab-wbmaker2
 ## 6. 데이터·시드
 
 ```bash
-npm run seed:dev -- --teacher=teacher@school.kr
-npm run seed:prod -- --teacher=teacher@school.kr
+npm run seed:dev -- --teacher=teacher@example.com
+npm run seed:prod -- --teacher=teacher@example.com
 ```
 
 - `scripts/seed-cloud.mjs`는 Firebase CLI 로그인 토큰으로 Firestore REST를 호출합니다.
@@ -99,14 +102,14 @@ npm run seed:prod -- --teacher=teacher@school.kr
 
 ## 7. 승격 체크리스트
 
-- [ ] dev에서 학생 입장·교사 Google 로그인·AI 호출 성공
+- [ ] dev에서 학생 입장·교사 키 입력 시작·AI 호출 성공
 - [ ] Firestore 규칙 테스트 통과 (`npm run test:rules`)
 - [ ] 단위 테스트·빌드 통과
 - [ ] 접근성 점검(axe) 통과
 - [ ] App Check 강제 후 dev 스모크 테스트 통과
-- [ ] Secret Manager 키가 운영 전용인지 확인
+- [ ] `AI_KEY_ENCRYPTION_KEY` Secret이 dev·prod에 각각 있는지 확인
 - [ ] Hosting 도메인·승인된 도메인 확인
-- [ ] 예산 캡·보존 기간 확인
+- [ ] 보존 기간·일일 호출 한도 확인
 - [ ] prod 배포 후 학생 1명·교사 1명 스모크 테스트
 
 ## 8. 롤백

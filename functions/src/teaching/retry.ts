@@ -8,7 +8,7 @@ import { BASE_OPTIONS } from '../shared/options';
 import { parseInput, teachingRetrySchema } from '../shared/validate';
 import { failCallable } from '../shared/callable';
 import { mockHaniIntro } from '../ai/mock';
-import { isMockMode } from '../ai/opencode';
+import { getClassroomAiAccess } from '../ai/access';
 import {
   INITIAL_UNDERSTANDING,
   INTRO_STEPS,
@@ -68,6 +68,7 @@ export const teachingRetry = onCall(
         } as TeachingScenario;
       }
 
+      const access = await getClassroomAiAccess(profile.classroomId);
       const intro = mockHaniIntro(scenario);
       const baselineBefore = Math.max(
         0,
@@ -118,7 +119,7 @@ export const teachingRetry = onCall(
           retrySessionId: null,
           scenarioSnapshot: freshSession.scenarioSnapshot ?? { ...scenario, version: scenario.version ?? 1 },
           scenarioVersion: freshSession.scenarioVersion ?? scenario.version ?? 1,
-          aiMode: isMockMode() ? 'mock' : 'live',
+          aiMode: access.mock ? 'mock' : 'live',
           ...(freshSession.preview ? { preview: true } : {}),
         };
 

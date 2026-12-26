@@ -10,7 +10,7 @@ import { parseInput } from '../shared/validate';
 import { failCallable } from '../shared/callable';
 import { mockHaniIntro } from '../ai/mock';
 import { deleteSessionData } from './deleteData';
-import { isMockMode } from '../ai/opencode';
+import { getTeacherAiAccess } from '../ai/access';
 import {
   INITIAL_UNDERSTANDING,
   INTRO_STEPS,
@@ -64,6 +64,7 @@ export const projectorStart = onCall(
         throw appError('FORBIDDEN', '지금은 이 수업을 열 수 있는 기간이 아니에요.', requestId);
       }
 
+      const access = await getTeacherAiAccess(profile.uid);
       const intro = mockHaniIntro(scenario);
       const sessionRef = db.collection('teachingSessions').doc();
       const session: Omit<TeachingSession, 'id'> = {
@@ -84,7 +85,7 @@ export const projectorStart = onCall(
         retrySessionId: null,
         scenarioSnapshot: { ...scenario, version: scenario.version ?? 1 },
         scenarioVersion: scenario.version ?? 1,
-        aiMode: isMockMode() ? 'mock' : 'live',
+        aiMode: access.mock ? 'mock' : 'live',
         projector: true,
       };
 

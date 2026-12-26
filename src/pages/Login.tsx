@@ -1,98 +1,100 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { signInAnonymously, signOut } from 'firebase/auth';
 import { SiteHeader, SiteFooter } from '../components/layout/SiteShell';
 import { Alert } from '../components/ui/Alert';
 import { HaniAvatar } from '../components/ui/HaniAvatar';
 import { Icon } from '../components/ui/Icon';
+import { Modal } from '../components/ui/Modal';
 import { PaperCard } from '../components/ui/PaperCard';
 import { StickerButton } from '../components/ui/StickerButton';
 import { useAuth } from '../app/providers';
 import { auth } from '../lib/firebase';
 import { api } from '../lib/functions';
 import { AppError, toAppError } from '../lib/errors';
+import type { AiKeyCheckResponse } from '../../shared/contracts/teacher';
 
-function GoogleMark() {
-  return (
-    <svg className="google-mark" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3.1A12 12 0 0 0 12 24Z"
-      />
-      <path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.6V6.7H1.4a12 12 0 0 0 0 10.8l4-3.1Z" />
-      <path
-        fill="#EA4335"
-        d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A11.5 11.5 0 0 0 12 0 12 12 0 0 0 1.4 6.7l4 3.1C6.3 6.9 8.9 4.8 12 4.8Z"
-      />
-    </svg>
-  );
-}
+const AI_STUDIO_URL = 'https://aistudio.google.com/apikey';
 
 export function Login() {
-  const { user, profile, loading, refreshProfile, signOutUser } = useAuth();
+  const { profile, loading, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
 
+  const [modalOpen, setModalOpen] = useState(false);
+  const [apiKey, setApiKey] = useState('');
   const [working, setWorking] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<AiKeyCheckResponse | null>(null);
   const [error, setError] = useState<AppError | null>(null);
-  const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    if (
-      !loading &&
-      profile &&
-      (profile.role === 'teacher' || profile.role === 'admin') &&
-      profile.active !== false
-    ) {
-      navigate(from || (profile.role === 'admin' ? '/teacher/admin' : '/teacher'), { replace: true });
+    if (!loading && profile && profile.role === 'teacher') {
+      navigate(from || '/teacher', { replace: true });
     }
   }, [loading, profile, navigate, from]);
 
-  async function handleGoogleLogin() {
+  const trimmedKey = apiKey.trim();
+  const keyReady = trimmedKey.length >= 20 && !/\s/.test(trimmedKey);
+
+  function openKeyModal() {
     setError(null);
-    setNotice('');
-    setWorking(true);
+    setCheckResult(null);
+    setModalOpen(true);
+  }
+
+  function closeKeyModal() {
+    if (working || checking) return;
+    setModalOpen(false);
+    setError(null);
+    setCheckResult(null);
+  }
+
+  async function ensureLoginAuth() {
+    if (auth.currentUser && (!auth.currentUser.isAnonymous || profile?.role === 'student')) {
+      await signOut(auth);
+    }
+    if (!auth.currentUser) {
+      await signInAnonymously(auth);
+    }
+  }
+
+  async function handleCheckKey() {
+    if (!keyReady || checking || working) return;
+    setChecking(true);
+    setError(null);
+    setCheckResult(null);
     try {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      await signInWithPopup(auth, provider);
-      const result = await api.teacherSignIn({});
-      await refreshProfile();
-      navigate(from || (result.profile.role === 'admin' ? '/teacher/admin' : '/teacher'), {
-        replace: true,
-      });
+      await ensureLoginAuth();
+      const result = await api.aiKeyCheck({ apiKey: trimmedKey });
+      setCheckResult(result);
     } catch (caught) {
-      const code = (caught as { code?: string })?.code;
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setNotice('로그인 창을 닫았어요. 다시 시도해 주세요.');
-      } else if (code === 'auth/popup-blocked') {
-        setNotice('브라우저가 로그인 창을 막았어요. 팝업을 허용해 주세요.');
-      } else if (code === 'auth/operation-not-allowed') {
-        setNotice('선생님 Google 로그인이 아직 켜지지 않았어요. Firebase Console에서 Google 로그인을 사용 설정해 주세요.');
-      } else if (code === 'auth/unauthorized-domain') {
-        setNotice('이 주소는 승인된 도메인이 아니에요. Firebase Console의 승인된 도메인을 확인해 주세요.');
-      } else if (code === 'auth/network-request-failed') {
-        setNotice('네트워크가 불안정해요. 연결을 확인하고 다시 시도해 주세요.');
-      } else {
-        setError(toAppError(caught));
-      }
+      setError(toAppError(caught));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function handleKeySubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!keyReady || working || checking) return;
+    setWorking(true);
+    setError(null);
+    try {
+      await ensureLoginAuth();
+      await api.teacherKeySignIn({ apiKey: trimmedKey });
+      await refreshProfile();
+      setApiKey('');
+      setCheckResult(null);
+      setModalOpen(false);
+      navigate(from || '/teacher', { replace: true });
+    } catch (caught) {
+      setError(toAppError(caught));
     } finally {
       setWorking(false);
     }
   }
-
-  async function handleSwitchAccount() {
-    await signOutUser();
-    setError(null);
-    setNotice('다른 Google 계정으로 로그인해 주세요.');
-  }
-
-  const signedInButNotTeacher = Boolean(user && !profile && !loading);
 
   return (
     <div className="page">
@@ -104,38 +106,14 @@ export function Login() {
               <div className="row" style={{ gap: 14, marginBottom: 18 }}>
                 <HaniAvatar mood="aha" />
                 <div>
-                  <span className="eyebrow">교사 로그인</span>
+                  <span className="eyebrow">선생님 시작</span>
                   <h1 style={{ marginTop: 6 }}>선생님, 반가워요</h1>
                 </div>
               </div>
               <p className="muted" style={{ marginBottom: 22 }}>
-                Google 계정으로 로그인하면 학급 대시보드로 이동해요. 승인된 교사만 들어올 수 있어요.
+                제미나이 API key를 입력하면 선생님 대시보드가 열려요. 키는 암호화해 서버에만 보관하고 브라우저로 다시
+                내려보내지 않아요.
               </p>
-
-              {notice && (
-                <div style={{ marginBottom: 14 }}>
-                  <Alert variant="info">{notice}</Alert>
-                </div>
-              )}
-              {error && (
-                <div style={{ marginBottom: 14 }}>
-                  <Alert requestId={error.requestId}>{error.message}</Alert>
-                </div>
-              )}
-              {signedInButNotTeacher && (
-                <div style={{ marginBottom: 14 }}>
-                  <Alert variant="sun">
-                    로그인은 됐지만 교사 프로필이 없어요. 승인 목록을 확인하거나 학생으로 입장해 주세요.
-                  </Alert>
-                </div>
-              )}
-              {!loading && profile && profile.active === false && (
-                <div style={{ marginBottom: 14 }}>
-                  <Alert variant="sun">
-                    이용이 중지된 계정이에요. 관리자에게 다시 허용을 요청해 주세요.
-                  </Alert>
-                </div>
-              )}
 
               <div className="stack">
                 <StickerButton
@@ -143,21 +121,16 @@ export function Login() {
                   variant="primary"
                   size="lg"
                   block
-                  loading={working}
-                  onClick={handleGoogleLogin}
+                  pulse
+                  onClick={openKeyModal}
                   iconAfter="arrow-right"
                 >
-                  Google로 로그인
+                  제미나이 API key 입력
                 </StickerButton>
                 <div className="row" style={{ justifyContent: 'center', gap: 8 }}>
-                  <GoogleMark />
-                  <span className="tiny muted">Google 계정의 이메일만 교사 확인에 사용해요.</span>
+                  <Icon name="shield" width={15} height={15} />
+                  <span className="tiny muted">AI Studio에서 발급받은 Gemini API key를 사용해요.</span>
                 </div>
-                {user && (
-                  <button type="button" className="link-button" onClick={handleSwitchAccount}>
-                    다른 Google 계정으로 로그인
-                  </button>
-                )}
               </div>
 
               <div style={{ marginTop: 24, paddingTop: 18, borderTop: '1.5px dashed var(--line)' }}>
@@ -173,12 +146,99 @@ export function Login() {
 
             <div className="row" style={{ gap: 8, marginTop: 16, justifyContent: 'center' }}>
               <Icon name="lock" width={15} height={15} />
-              <span className="tiny muted">AI 키는 서버에만 보관되고 브라우저로 내려오지 않아요.</span>
+              <span className="tiny muted">선생님이 연결한 AI 키는 암호화해 서버에만 보관되고 브라우저로 내려오지 않아요.</span>
             </div>
           </div>
         </div>
       </main>
       <SiteFooter />
+
+      <Modal
+        open={modalOpen}
+        onClose={closeKeyModal}
+        title="제미나이 API key 입력"
+        footer={
+          <button type="button" className="btn btn--sm" onClick={closeKeyModal} disabled={working || checking}>
+            닫기
+          </button>
+        }
+      >
+        <div className="stack" style={{ gap: 14 }}>
+          <p className="small muted" style={{ margin: 0 }}>
+            아직 키가 없다면 아래 버튼으로 AI Studio API key 발급 페이지를 열어 새 키를 만드세요.
+            발급받은 키를 아래 입력칸에 붙여넣으면 선생님 대시보드가 열려요.
+          </p>
+
+          <a
+            href={AI_STUDIO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn--primary btn--block"
+          >
+            AI Studio에서 API key 발급받기
+            <Icon name="arrow-right" width={18} height={18} />
+          </a>
+          <p className="tiny muted" style={{ margin: 0 }}>
+            버튼을 누르면 AI Studio API key 발급 페이지가 새 탭에서 열려요. 키는 Google 계정의 사용량에 따라
+            청구되며, 무료 등급으로도 사용할 수 있어요.
+          </p>
+
+          {error && <Alert requestId={error.requestId}>{error.message}</Alert>}
+          {checkResult && (
+            <Alert variant={checkResult.ok ? 'info' : 'sun'}>
+              {checkResult.ok
+                ? `연결이 확인되었어요 · ${checkResult.message}${checkResult.mock ? '' : ` (${checkResult.latencyMs}ms)`}`
+                : `연결을 확인하지 못했어요 · ${checkResult.message}`}
+            </Alert>
+          )}
+
+          <form className="stack" onSubmit={handleKeySubmit} noValidate style={{ gap: 12 }}>
+            <div className="field">
+              <label htmlFor="login-gemini-key">제미나이 API key</label>
+              <input
+                id="login-gemini-key"
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                spellCheck={false}
+                value={apiKey}
+                onChange={(event) => {
+                  setApiKey(event.target.value);
+                  setCheckResult(null);
+                  setError(null);
+                }}
+                placeholder="AIza..."
+                maxLength={300}
+                disabled={working || checking}
+                autoFocus
+              />
+              <p className="field__hint">
+                AI Studio에서 만든 키를 그대로 붙여넣고, 필요하면 <strong>연결 확인</strong>으로 먼저 테스트해 보세요.
+              </p>
+            </div>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn"
+                onClick={handleCheckKey}
+                disabled={!keyReady || checking || working}
+              >
+                {checking ? '연결 확인 중' : '연결 확인'}
+              </button>
+              <StickerButton
+                type="submit"
+                variant="primary"
+                pulse={keyReady && !working && !checking}
+                loading={working}
+                disabled={!keyReady || working || checking}
+                style={{ flex: 1 }}
+              >
+                키 확인하고 시작하기
+              </StickerButton>
+            </div>
+          </form>
+        </div>
+      </Modal>
     </div>
   );
 }

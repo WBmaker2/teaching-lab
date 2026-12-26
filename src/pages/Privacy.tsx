@@ -59,15 +59,15 @@ export function Privacy() {
                 <h2 className="display" style={{ fontSize: '1.2rem' }}>무엇을 모으나요?</h2>
                 <ul className="plain-list">
                   <li>학생: 별명, 학급, 설명 대화, 쪽지시험 결과, 자기 성찰·도전·복습 답변</li>
-                  <li>교사: Google 계정 이메일, 이름, 학급 정보, 수업 시나리오와 메모</li>
-                  <li>자동 수집: 오류 요청 번호, AI 사용량·비용, 접속 오류 기록</li>
+                  <li>교사: 선생님 표시 이름, 학급 정보, 수업 시나리오와 메모, 선생님이 연결한 Gemini API 키 (기존 Google 계정 프로필은 이메일·이름 포함)</li>
+                  <li>자동 수집: 오류 요청 번호, AI 사용량·예상 원가, 접속 오류 기록</li>
                 </ul>
               </section>
               <section>
                 <h2 className="display" style={{ fontSize: '1.2rem' }}>왜 모으나요?</h2>
                 <ul className="plain-list">
                   <li>수업 진행, 하니의 질문·쪽지시험, 교사 리포트를 제공하기 위해</li>
-                  <li>AI 사용량과 예산을 관리하고 장애를 확인하기 위해</li>
+                  <li>AI 사용량과 예상 원가를 관리하고 장애를 확인하기 위해</li>
                 </ul>
               </section>
               <section>
@@ -82,8 +82,8 @@ export function Privacy() {
                 <h2 className="display" style={{ fontSize: '1.2rem' }}>누가 볼 수 있나요?</h2>
                 <ul className="plain-list">
                   <li>학생은 자기 기록만, 교사는 자기 학급 기록만 볼 수 있어요.</li>
-                  <li>AI 키는 Firebase Secret Manager에만 있고 브라우저로 내려오지 않아요.</li>
-                  <li>교과서 이미지·PDF 원본은 앱 서버에 저장하지 않아요. 다만 지문 판독을 위해 이미지와 PDF 쪽 이미지가 AI 제공자에게 전송됩니다.</li>
+                  <li>선생님이 연결한 Gemini API 키는 암호화해 서버에만 보관하고, 브라우저로 다시 내려오지 않아요. 설정에서 언제든 연결을 해제할 수 있어요.</li>
+                  <li>수업 대화·설명·교과서 이미지 등 AI 요청 내용은 응답을 만들기 위해 Google Gemini API로 전송돼요. 교과서 이미지·PDF 원본은 앱 서버에 저장하지 않아요.</li>
                 </ul>
               </section>
               <section>

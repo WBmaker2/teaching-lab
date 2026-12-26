@@ -10,7 +10,7 @@ import { AI_OPTIONS } from '../shared/options';
 import { parseInput } from '../shared/validate';
 import { failCallable, isAiFailure } from '../shared/callable';
 import { reserveQuota } from '../shared/quota';
-import { isMockMode } from '../ai/opencode';
+import { getTeacherAiAccess } from '../ai/access';
 import { callStructured } from '../ai/parse';
 import { mockQuality } from './mock';
 import type {
@@ -118,11 +118,13 @@ export const factoryQuality = onCall(
       if (targets.length === 0) throw appError('INVALID_INPUT', '검수할 문제가 없어요.', requestId);
 
       let results: QuestionQuality[] = [];
-      let mock = isMockMode();
+      const access = await getTeacherAiAccess(profile.uid);
+      let mock = access.mock;
       await reserveQuota(profile.uid, 'teacher', mock);
-      if (!mock) {
+      if (!access.mock) {
         try {
           const parsed = await callStructured({
+            apiKey: access.apiKey,
             schema: qualitySchema,
             messages: [
               {

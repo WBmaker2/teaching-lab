@@ -8,7 +8,7 @@ import { AI_OPTIONS } from '../shared/options';
 import { parseInput, teachingStartSchema } from '../shared/validate';
 import { failCallable } from '../shared/callable';
 import { mockHaniIntro } from '../ai/mock';
-import { isMockMode } from '../ai/opencode';
+import { getClassroomAiAccess } from '../ai/access';
 import {
   INITIAL_UNDERSTANDING,
   INTRO_STEPS,
@@ -86,6 +86,7 @@ export const teachingStart = onCall(
         throw appError('FORBIDDEN', '지금은 이 수업을 들을 수 있는 기간이 아니에요.', requestId);
       }
 
+      const access = await getClassroomAiAccess(profile.classroomId);
       const memory = await memoryForStudent(profile.uid, scenario);
       const baseIntro = mockHaniIntro(scenario);
       const intro = memory ? `${memory}\n\n${baseIntro}`.slice(0, 600) : baseIntro;
@@ -132,7 +133,7 @@ export const teachingStart = onCall(
         retrySessionId: null,
         scenarioSnapshot: { ...scenario, version: scenario.version ?? 1 },
         scenarioVersion: scenario.version ?? 1,
-        aiMode: isMockMode() ? 'mock' : 'live',
+        aiMode: access.mock ? 'mock' : 'live',
         ...(memory ? { haniMemory: memory } : {}),
         ...(studentPreAnswers ? { studentPreAnswers } : {}),
         ...(profile.preview ? { preview: true } : {}),

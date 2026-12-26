@@ -7,7 +7,8 @@ import { AI_OPTIONS } from '../shared/options';
 import { parseInput } from '../shared/validate';
 import { failCallable } from '../shared/callable';
 import { reserveQuota } from '../shared/quota';
-import { isMockMode, callOpenCode } from '../ai/opencode';
+import { getTeacherAiAccess } from '../ai/access';
+import { callGemini } from '../ai/gemini';
 import type { FactoryExtractRequest, FactoryExtractResponse } from '../../../shared/contracts/factory';
 
 const schema = z.object({
@@ -36,17 +37,19 @@ export const factoryExtract = onCall(
       if (bytes > 3 * 1024 * 1024) {
         throw appError('INVALID_INPUT', '이미지는 3MB 이하로 압축해 주세요.', requestId);
       }
-      if (isMockMode()) {
+      const access = await getTeacherAiAccess(profile.uid);
+      if (access.mock) {
         throw appError(
           'AI_UNAVAILABLE',
-          '이미지 읽기는 실제 AI 연결이 필요해요. 지문을 직접 붙여넣어 주세요.',
+          '이미지 읽기는 Gemini API 키를 연결한 뒤 사용할 수 있어요. 지문을 직접 붙여넣어 주세요.',
           requestId,
         );
       }
 
       await reserveQuota(profile.uid, 'teacher', false);
 
-      const result = await callOpenCode({
+      const result = await callGemini({
+        apiKey: access.apiKey,
         messages: [
           {
             role: 'system',

@@ -7,8 +7,8 @@
 - Firebase 프로젝트: `teaching-lab-wbmaker2` (prod), `teaching-lab-wbmaker2-dev` (dev)
 - 현재 단계: **Phase 1~4 구현 완료 (v0.15.0)**
 - 보안: Firebase App Check(reCAPTCHA Enterprise) 운영 Functions 강제
-- AI: `deepseek-v4.1-flash` (OpenCode Go/Console OpenAI 호환 API). 키는 Firebase Secret Manager에만 둡니다.
-- 로컬 에뮬레이터는 목 AI·App Check 예외, dev·prod는 실제 AI·App Check Functions 강제입니다.
+- AI: `gemini-3.5-flash-lite` (Google Gemini API). 선생님마다 자기 Gemini API 키를 설정에서 연결하는 **BYOK** 방식이며, 키는 암호화해 서버에만 보관합니다.
+- 로컬 에뮬레이터는 키가 없으면 목 AI, dev·prod는 선생님이 연결한 키로 실제 AI를 사용합니다.
 - 교사 가이드: [`docs/TEACHER-GUIDE.md`](./docs/TEACHER-GUIDE.md)
 - 파일럿 체크리스트: [`docs/PILOT.md`](./docs/PILOT.md)
 - 파일럿 실행 상태: [`docs/PILOT-STATUS.md`](./docs/PILOT-STATUS.md)
@@ -42,7 +42,7 @@
 | 교사 발표용 프로젝터 모드(종료 시 세션 자동 삭제) | 동작 |
 | 교사 힌트·학급 전체 일시정지 | 동작 |
 | 독립 사전·사후 확인 + 학급 증거 팩 | 동작 |
-| 교사 Google 로그인 + 실시간 학급 라이브 보드 | 동작 |
+| 제미나이 API key 입력 시작 + 실시간 학급 라이브 보드 | 동작 |
 | 교사 세션 리포트 (대화 전문·루브릭·쪽지시험·메모·CSV) | 동작 |
 | 시나리오 빌더 4단계 + 공개 | 동작 |
 | 시나리오 스냅샷·버전·공개 기간·전이 문항 | 동작 |
@@ -50,7 +50,8 @@
 | 수업 라이브러리 템플릿·공유 코드 | 동작 |
 | 교사 루브릭 수정·승인·AI-교사 일치도 | 동작 |
 | 학급 개념 히트맵·놓친 개념 Top 3·도움 필요 학생 | 동작 |
-| AI 사용량·비용 대시보드(학급·세션별) | 동작 |
+| 선생님별 Gemini 3.5 Flash-Lite API 키 연결(BYOK)·연결 테스트 | 동작 |
+| AI 사용량·예상 원가 대시보드(학급·세션별) | 동작 |
 | 2022 개정 교육과정 성취기준 드롭다운 (국어·수학·사회·과학·영어) | 동작 |
 | 3~6학년 선택 | 동작 |
 | 쪽지시험 선택지 강조 | 동작 |
@@ -66,8 +67,7 @@
 | 교과서 사진·PDF 혼합(합쳐 최대 5쪽/장) → 지문 텍스트 추출 (드래그·붙여넣기 포함) | 동작 (원본 미저장) |
 | 문제 제작소 → 학생 도전 문제 / 하니 쪽지시험으로 보내기 | 동작 |
 | 학생이 직접 푸는 도전 문제 채점·교사 리포트 | 동작 |
-| 마스터 관리자 페이지에서 선생님 Google 계정 추가·중지·삭제 | 동작 |
-| AI 사용량 기록·월 예산 소프트 캡 | 동작 |
+| AI 사용량 기록·일일 호출 한도·예상 원가 | 동작 |
 | 대화 30일 자동 삭제·교사 즉시 삭제 | 동작 |
 | Firestore 보안 규칙 단위 테스트 | 14개 통과 |
 | App Check(reCAPTCHA Enterprise) 운영 Functions 강제 | 동작 (Firestore 확장은 [`docs/OPERATIONS.md`](./docs/OPERATIONS.md)) |
@@ -102,7 +102,8 @@ cp functions/.env.example functions/.env
 cp functions/.secret.local.example functions/.secret.local
 ```
 
-`.secret.local` 의 값은 **에뮬레이터용 가짜 키**입니다. 실제 키를 여기에 넣지 마세요.
+`functions/.secret.local` 의 값은 **에뮬레이터용 가짜 암호화 비밀값**입니다. 실제 Gemini API 키를 여기에 넣지 마세요.
+선생님이 설정 화면에서 연결한 Gemini API 키는 암호화되어 Firestore `aiKeys/{uid}` 에 저장되고, 브라우저로 다시 내려오지 않습니다.
 
 ### 실행
 
@@ -126,12 +127,10 @@ npm run dev
 
 ### 교사로 확인하기 (에뮬레이터)
 
-```bash
-npm run teacher -- teacher@example.com --emu
-```
-
-그다음 http://localhost:5183/login 에서 Google 로그인 → 에뮬레이터 계정 추가 화면에서
-`teacher@example.com` 을 입력합니다.
+http://localhost:5183/login 에서 **제미나이 API key 입력** 버튼을 누르고, 아무 20자 이상 테스트 키
+(예: `EMULATOR_TEST_KEY_1234567890`)를 입력하면 선생님 대시보드가 열립니다.
+로컬 에뮬레이터는 목 AI라 실제 Gemini 키 검증을 건너뜁니다. 로컬에서 실제 Gemini를 시험하려면
+`functions/.env` 에 `AI_LIVE_IN_EMULATOR=1` 을 넣습니다.
 
 ### 테스트
 
@@ -154,52 +153,63 @@ npm run deploy:prod  # teaching-lab-wbmaker2
 
 - dev: https://teaching-lab-wbmaker2-dev.web.app
 - prod: https://teaching-lab-wbmaker2.web.app
-- 환경 변수와 Functions 예산·보존 기간은 [`docs/ENVIRONMENTS.md`](./docs/ENVIRONMENTS.md)를 참고하세요.
+- 환경 변수와 Functions 보존 기간·일일 한도는 [`docs/ENVIRONMENTS.md`](./docs/ENVIRONMENTS.md)를 참고하세요.
 
 ---
 
-## 실제 AI 연결 (dev·운영)
+## 실제 AI 연결 (BYOK · Gemini 3.5 Flash-Lite)
 
-- 로컬 에뮬레이터: `functions/.secret.local` 의 가짜 키로 목 AI
-- dev·prod: Secret Manager의 `OPENCODE_API_KEY` 로 실제 AI
+- 모델: `gemini-3.5-flash-lite` (Google Gemini Developer API `generateContent`)
+- 로컬 에뮬레이터: 선생님이 키를 연결하지 않으면 목 AI. 키를 연결하면 로컬에서도 실제 Gemini 호출
+- dev·prod: 선생님이 **설정 → 내 Gemini API 키 연결**에서 자기 키를 연결하면 실제 AI
+- 학생이 수업할 때는 그 학급 담당 선생님이 연결한 키를 사용합니다.
+- 키가 없거나 잘못되면 AI 기능은 실행되지 않고 설정 안내가 표시됩니다.
+
+### 서버 암호화 비밀값 설정
+
+선생님 키를 암호화/복호화하려면 Functions에 `AI_KEY_ENCRYPTION_KEY` Secret이 필요합니다.
 
 ```bash
-# dev 키 등록
-npm run secret:set:dev
+# dev
+npm run secret:set:dev   # AI_KEY_ENCRYPTION_KEY (충분히 긴 임의 문자열, 예: openssl rand -base64 32)
 
-# prod 키 등록
-npm run secret:set
+# prod
+npm run secret:set       # AI_KEY_ENCRYPTION_KEY
+```
 
-# 배포
+### 이전 OpenCode DeepSeek 키
+
+이전 OpenCode DeepSeek 키는 코드·배포·dev·prod에서 모두 제거했습니다.
+
+### 배포
+
+```bash
 npm run deploy:dev
 npm run deploy:prod
 ```
 
-- `isMockMode()` 는 `OPENCODE_API_KEY` 가 없거나 `EMULATOR_MOCK...` 으로 시작할 때만 목 AI를 씁니다.
-- `.env` 에 `OPENCODE_MOCK` 을 넣으면 운영에서도 목 AI가 됩니다. 실제 배포 시에는 넣지 마세요.
+- `isEnvMock()` 은 `AI_MOCK=1` 일 때만 참입니다. (로컬·테스트 전용, 운영에 넣지 마세요)
+- 에뮬레이터(`FUNCTIONS_EMULATOR=true`)에서 선생님 키가 없으면 목 AI로 동작합니다.
+- 운영에서 키가 없으면 `AI_KEY_REQUIRED` 오류로 설정 연결을 안내합니다.
+- Gemini API 키는 환경 변수·`VITE_*`·브라우저 번들·로그에 넣지 않습니다.
 - 지역: 모든 Callable Function은 `asia-northeast3` 에 배포됩니다.
 
-### 키 교체
+### 키 교체·해제
 
-1. OpenCode Console에서 새 키 발급
-2. `npm run secret:set` 로 새 값 저장
-3. `npm run deploy:functions`
-4. 정상 확인 후 이전 키 폐기
+- 교체: 선생님 설정 → **내 Gemini API 키 연결** → **키 변경**
+- 해제: 같은 카드의 **연결 해제** (저장된 키 삭제)
 
 ---
 
-## 교사 계정 설정 (운영)
+## 선생님 시작 (운영)
 
-1. Firebase Console → Authentication → Sign-in method → **Google** 사용 설정
-   - 최초 1회는 콘솔에서 켜야 OAuth 클라이언트가 자동 생성됩니다.
-2. 허용 목록 + 데모 학급 연결:
-   ```bash
-   gcloud auth application-default login   # Firebase 프로젝트와 같은 Google 계정
-   npm run teacher -- teacher@school.kr
-   ```
-3. https://teaching-lab-wbmaker2.web.app/login 에서 Google 로그인
+1. https://teaching-lab-wbmaker2.web.app/login 에 접속합니다.
+2. **제미나이 API key 입력** 버튼을 누르면 열리는 팝업에서 **AI Studio에서 API key 발급받기**를 눌러 키를 만듭니다.
+3. 발급받은 키를 입력하고 **키 확인하고 시작하기**를 누르면 선생님 대시보드가 열립니다.
+4. **설정 → 학급 관리**에서 학급을 만들고 학생에게 6자리 초대 코드를 알려 줍니다.
 
-> 학생은 Google 계정이 필요 없습니다. 익명 인증 + 6자리(현재 DEMO01) 학급 코드를 씁니다.
+> Google 로그인은 사용하지 않습니다. 학생과 선생님 모두 익명 인증을 쓰며, 선생님은 Gemini API key로 시작합니다.
+> 기존 Google 계정으로 만든 교사 프로필과 학급 기록은 그대로 남아 있습니다.
 
 ---
 
@@ -244,11 +254,11 @@ src/                     React 19 + TypeScript + Vite
   lib/                   Firebase, Callable 래퍼, 오류 변환
   styles/                디자인 토큰 + 전역 스타일
 functions/src/           Firebase Functions v2 (Node 22)
-  classroom/             joinClass, teacherSignIn, classroomCreate
+  classroom/             joinClass, teacherKeySignIn, classroomCreate
   teaching/              teachingStart/Reply/Finish/Retry, scenarioSave, teacherNote, delete
   maintenance/           cleanupOldSessions (30일 보존 삭제)
   factory/               문제 생성·검증·품질 검수·교사 검수·시나리오 전송
-  ai/                    OpenCode 어댑터, JSON 검증, 목 AI, 프롬프트
+  ai/                    Gemini 어댑터, 키 암호화·접근 제어, JSON 검증, 목 AI, 프롬프트
   shared/                권한·쿼터·검증·안전·오류
 shared/                  웹·Functions 공용 계약
   contracts/             JSON 타입
@@ -257,7 +267,7 @@ shared/                  웹·Functions 공용 계약
   prompts/               프롬프트 버전 파일
   scoring.ts             근거 검증·채점·이해도 공식 (서버에서만 사용)
   scenarios/             첫 시나리오 데이터
-scripts/                 seed, set-teacher
+scripts/                 seed
 docs/                    UPDATELOG, Firebase 설정 메모, 교사 가이드, 파일럿 체크리스트, 운영·개선 계획
 ```
 
@@ -268,7 +278,7 @@ docs/                    UPDATELOG, Firebase 설정 메모, 교사 가이드, �
 - AI가 빈 응답을 돌려주면 과목 중립 저장 질문으로 자동 전환하고, 결과는 ‘잠정’으로 표시합니다.
 - 하니의 쪽지시험 답은 `usedQuote` 가 학생 발화의 부분 문자열일 때만 정답으로 인정합니다.
 - 학생은 자기 세션만 읽을 수 있고, 쓰기는 모두 Functions를 통과합니다.
-- API 키는 브라우저 번들·`VITE_*`·로그에 넣지 않습니다.
+- API 키는 브라우저 번들·`VITE_*`·로그에 넣지 않습니다. 선생님이 연결한 Gemini API 키는 암호화해 서버에만 보관합니다.
 - 개인정보 패턴은 저장 전에 가립니다. 로그에는 학생 발화 원문을 남기지 않습니다.
 
 ---
@@ -278,9 +288,9 @@ docs/                    UPDATELOG, Firebase 설정 메모, 교사 가이드, �
 ### 준비 완료
 - 교사 가이드와 30명 파일럿 체크리스트
 - dev/prod Firebase 프로젝트 분리 (`teaching-lab-wbmaker2-dev` / `teaching-lab-wbmaker2`)
-- dev 학생 입장·교사 Google 로그인·AI·교사 메모 스모크 테스트
+- dev 학생 입장·교사 키 입력 시작·AI·교사 메모 스모크 테스트
 - 교과서 이미지 지문 추출 (원본 미저장, 181자 6.9초)
-- AI 사용량 기록·월 예산 소프트 캡
+- AI 사용량 기록(호출·토큰·예상 원가)과 사용자별 일일 호출 한도
 - 30일 자동 삭제 + 교사 세션 즉시 삭제
 - Firestore 보안 규칙 단위 테스트 14개 통과
 - App Check(reCAPTCHA Enterprise) 운영 Functions 강제

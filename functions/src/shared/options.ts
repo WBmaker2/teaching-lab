@@ -1,13 +1,12 @@
 export const REGION = 'asia-northeast3';
 
 /**
- * AI 함수는 항상 Secret Manager 의 OPENCODE_API_KEY 를 선언한다.
- * - 운영: 실제 키가 주입되어 실제 AI 호출
- * - 에뮬레이터: functions/.secret.local 의 EMULATOR_MOCK_KEY 가 주입되어 목 AI
- * (시크릿 선언을 환경변수로 끄면, 주입 전에 판단하는 순환 문제가 생긴다.)
+ * AI 함수는 선생님별 Gemini API 키를 복호화해야 하므로 암호화 비밀값을 선언한다.
+ * - 운영: Secret Manager 의 AI_KEY_ENCRYPTION_KEY 로 키를 복호화한다.
+ * - 에뮬레이터: functions/.secret.local 의 가짜 값으로 목 AI 또는 로컬 테스트를 한다.
  */
 export const AI_SECRET_OPTIONS: { secrets?: string[] } = {
-  secrets: ['OPENCODE_API_KEY'],
+  secrets: ['AI_KEY_ENCRYPTION_KEY'],
 };
 
 const IS_EMULATOR = process.env.FUNCTIONS_EMULATOR === 'true';

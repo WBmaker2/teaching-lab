@@ -1,7 +1,7 @@
 {
   "name": "teaching-lab",
   "private": true,
-  "version": "0.17.1",
+  "version": "0.21.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -16,11 +16,8 @@
     "seed": "node scripts/seed.mjs",
     "seed:dev": "node scripts/seed-cloud.mjs --project=teaching-lab-wbmaker2-dev",
     "seed:prod": "node scripts/seed-cloud.mjs --project=teaching-lab-wbmaker2",
-    "teacher": "node scripts/set-teacher.mjs",
-    "teacher:dev": "node scripts/set-teacher.mjs --project=teaching-lab-wbmaker2-dev",
-    "teacher:prod": "node scripts/set-teacher.mjs --project=teaching-lab-wbmaker2",
-    "secret:set": "firebase functions:secrets:set OPENCODE_API_KEY --project teaching-lab-wbmaker2",
-    "secret:set:dev": "firebase functions:secrets:set OPENCODE_API_KEY --project teaching-lab-wbmaker2-dev",
+    "secret:set": "firebase functions:secrets:set AI_KEY_ENCRYPTION_KEY --project teaching-lab-wbmaker2",
+    "secret:set:dev": "firebase functions:secrets:set AI_KEY_ENCRYPTION_KEY --project teaching-lab-wbmaker2-dev",
     "deploy:functions": "firebase deploy --only functions --project teaching-lab-wbmaker2",
     "deploy:dev": "npm run build:dev && firebase deploy --only hosting,firestore:rules,firestore:indexes,functions --project teaching-lab-wbmaker2-dev",
     "deploy:prod": "npm run build:prod && firebase deploy --only hosting,firestore:rules,firestore:indexes,functions --project teaching-lab-wbmaker2",

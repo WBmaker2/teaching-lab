@@ -7,9 +7,7 @@ import { Badge, PaperCard } from '../../components/ui/PaperCard';
 import { UpdateLogModal } from '../../components/ui/UpdateLogModal';
 import { useAuth } from '../../app/providers';
 import { db } from '../../lib/firebase';
-import { api } from '../../lib/functions';
-import { toAppError } from '../../lib/errors';
-import type { AiHealthResponse } from '../../../shared/contracts/teacher';
+import { AiKeyPanel } from '../../components/teacher/AiKeyPanel';
 import { ClassroomPanel } from '../../components/teacher/ClassroomPanel';
 import { UsagePanel } from '../../components/teacher/UsagePanel';
 
@@ -19,9 +17,6 @@ export function TeacherSettings() {
   const [logOpen, setLogOpen] = useState(false);
   const [classCode, setClassCode] = useState('');
   const [memberCount, setMemberCount] = useState<number | null>(null);
-  const [aiHealth, setAiHealth] = useState<AiHealthResponse | null>(null);
-  const [checkingAi, setCheckingAi] = useState(false);
-  const [aiHealthError, setAiHealthError] = useState('');
 
   useEffect(() => {
     if (!profile?.classroomId) return;
@@ -36,19 +31,6 @@ export function TeacherSettings() {
       active = false;
     };
   }, [profile?.classroomId]);
-
-  async function handleAiHealth() {
-    setCheckingAi(true);
-    setAiHealthError('');
-    try {
-      const result = await api.aiHealthCheck();
-      setAiHealth(result);
-    } catch (caught) {
-      setAiHealthError(toAppError(caught).message);
-    } finally {
-      setCheckingAi(false);
-    }
-  }
 
   async function handleSignOut() {
     await signOutUser();
@@ -65,7 +47,7 @@ export function TeacherSettings() {
               <Icon name="arrow-left" width={15} height={15} style={{ display: 'inline', verticalAlign: -2 }} /> 대시보드
             </Link>
             <Badge tone="muted" noDot>
-              Phase 4 · v0.15.0
+              Phase 4 · v0.21.0
             </Badge>
           </div>
 
@@ -78,6 +60,8 @@ export function TeacherSettings() {
           </div>
 
           <div className="stack stack--lg">
+            <AiKeyPanel />
+
             <ClassroomPanel />
 
             <UsagePanel />
@@ -98,9 +82,7 @@ export function TeacherSettings() {
                 <div className="settings-row">
                   <span className="settings-row__label">역할</span>
                   <span className="settings-row__value">
-                    <Badge tone={profile?.role === 'admin' ? 'coral' : 'teal'}>
-                      {profile?.role === 'admin' ? '관리자' : '교사'}
-                    </Badge>
+                    <Badge tone="teal">교사</Badge>
                   </span>
                 </div>
                 <div className="settings-row">
@@ -114,16 +96,6 @@ export function TeacherSettings() {
                   <span className="settings-row__label">학생 수</span>
                   <span className="settings-row__value">{memberCount ?? '—'}</span>
                 </div>
-                {profile?.role === 'admin' && (
-                  <div className="settings-row">
-                    <span className="settings-row__label">마스터 관리</span>
-                    <span className="settings-row__value">
-                      <Link to="/teacher/admin" className="link-button">
-                        선생님 계정 관리
-                      </Link>
-                    </span>
-                  </div>
-                )}
               </div>
             </PaperCard>
 
@@ -133,7 +105,10 @@ export function TeacherSettings() {
               </h2>
               <ul className="plain-list">
                 <li>학생은 별명과 익명 계정만 사용하고, 실명·이메일을 저장하지 않아요.</li>
-                <li>AI 키는 Firebase Secret Manager에만 있고 브라우저로 내려오지 않아요.</li>
+                <li>선생님도 계정 가입 없이 제미나이 API key로 시작하고, 표시 이름만 저장해요.</li>
+                <li>선생님이 연결한 Gemini API 키는 암호화해 서버에만 보관하고, 브라우저로 다시 내려오지 않아요.</li>
+                <li>학생이 수업할 때는 그 학급 선생님이 연결한 Gemini API 키를 사용해요.</li>
+                <li>Gemini API 사용 요금은 선생님의 Google 계정에 청구돼요.</li>
                 <li>대화 기록은 기본 30일 보관하며, 교사가 삭제를 요청할 수 있어요.</li>
                 <li>AI는 점수를 확정하지 않아요. 근거와 초안만 만들고 교사가 확인해요.</li>
               </ul>
@@ -146,21 +121,11 @@ export function TeacherSettings() {
               <div className="settings-list">
                 <div className="settings-row">
                   <span className="settings-row__label">버전</span>
-                  <span className="settings-row__value mono">0.15.0 (Phase 4)</span>
+                  <span className="settings-row__value mono">0.21.0 (Phase 4)</span>
                 </div>
                 <div className="settings-row">
-                  <span className="settings-row__label">AI 연결</span>
-                  <span className="settings-row__value">
-                    <button type="button" className="btn btn--sm" onClick={handleAiHealth} disabled={checkingAi}>
-                      {checkingAi ? '확인 중' : 'AI 상태 확인·웜업'}
-                    </button>
-                    {aiHealth && (
-                      <span className="tiny" style={{ marginLeft: 8, color: aiHealth.ok ? 'var(--success)' : 'var(--coral-deep)' }}>
-                        {aiHealth.mode} · {aiHealth.message}{aiHealth.ok ? ` (${aiHealth.latencyMs}ms)` : ''}
-                      </span>
-                    )}
-                    {aiHealthError && <span className="tiny" style={{ marginLeft: 8, color: 'var(--danger)' }}>{aiHealthError}</span>}
-                  </span>
+                  <span className="settings-row__label">AI 모델</span>
+                  <span className="settings-row__value mono">gemini-3.5-flash-lite (BYOK)</span>
                 </div>
                 <div className="settings-row">
                   <span className="settings-row__label">리전</span>

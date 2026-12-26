@@ -47,18 +47,14 @@ export function UsagePanel() {
     };
   }, []);
 
-  const budgetPercent = summary && summary.monthBudgetUsd > 0
-    ? Math.min(100, Math.round((summary.monthCostUsd / summary.monthBudgetUsd) * 100))
-    : 0;
-
   return (
     <PaperCard>
       <div className="row row--between" style={{ marginBottom: 12 }}>
         <div>
           <h2 className="display" style={{ fontSize: '1.25rem' }}>
-            AI 사용량·비용
+            AI 사용량·예상 원가
           </h2>
-          <p className="tiny muted">최근 30일, 우리 학급 기준이에요.</p>
+          <p className="tiny muted">최근 30일, 우리 학급이 선생님의 Gemini 키로 호출한 기록이에요.</p>
         </div>
         <Icon name="chart" width={20} height={20} />
       </div>
@@ -81,11 +77,8 @@ export function UsagePanel() {
             <div className="stat-card">
               <div className="stat-card__label">이번 달</div>
               <div className="stat-card__value">{money(summary.monthCostUsd)}</div>
-              <div className="stat-card__sub">예산 {money(summary.monthBudgetUsd)} · {budgetPercent}%</div>
+              <div className="stat-card__sub">이번 달 누적 예상 원가</div>
             </div>
-          </div>
-          <div className="meter" aria-label={`월 예산 사용률 ${budgetPercent}%`}>
-            <div className="meter__fill" style={{ width: `${budgetPercent}%` }} />
           </div>
           <div className="two-col">
             <div>
@@ -93,7 +86,7 @@ export function UsagePanel() {
               <div className="table-wrap">
                 <table className="table">
                   <thead>
-                    <tr><th>기능</th><th>호출</th><th>원가</th></tr>
+                    <tr><th>기능</th><th>호출</th><th>예상 원가</th></tr>
                   </thead>
                   <tbody>
                     {summary.byFeature.slice(0, 8).map((row) => (
@@ -111,11 +104,11 @@ export function UsagePanel() {
               </div>
             </div>
             <div>
-              <div className="tiny muted">세션별 원가 상위</div>
+              <div className="tiny muted">세션별 예상 원가 상위</div>
               <div className="table-wrap">
                 <table className="table">
                   <thead>
-                    <tr><th>세션</th><th>호출</th><th>원가</th></tr>
+                    <tr><th>세션</th><th>호출</th><th>예상 원가</th></tr>
                   </thead>
                   <tbody>
                     {summary.bySession.slice(0, 8).map((row) => (
@@ -137,6 +130,10 @@ export function UsagePanel() {
               </div>
             </div>
           </div>
+          <p className="tiny muted">
+            예상 원가는 Gemini 3.5 Flash-Lite 유료 요금(입력 $0.30 · 출력 $2.50 / 100만 토큰)을 기준으로 계산한 참고값이에요.
+            실제 요금은 선생님의 Google 계정에 청구되며, 무료 등급에서는 $0일 수 있어요.
+          </p>
         </div>
       ) : null}
     </PaperCard>

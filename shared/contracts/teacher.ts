@@ -278,7 +278,6 @@ export interface UsageSummaryResponse {
   promptTokens: number;
   completionTokens: number;
   monthCostUsd: number;
-  monthBudgetUsd: number;
   byDay: UsageDayRow[];
   byFeature: UsageFeatureRow[];
   bySession: UsageSessionRow[];
@@ -287,6 +286,30 @@ export interface UsageSummaryResponse {
 export interface AiHealthResponse {
   mode: 'live' | 'mock';
   ok: boolean;
+  latencyMs: number;
+  message: string;
+}
+
+export interface AiKeyStatusResponse {
+  configured: boolean;
+  last4?: string;
+  updatedAt?: string | null;
+  model: string;
+  mockMode: boolean;
+}
+
+export interface AiKeySaveRequest {
+  apiKey: string;
+}
+
+export interface AiKeyCheckRequest {
+  apiKey: string;
+}
+
+export interface AiKeyCheckResponse {
+  ok: boolean;
+  mock: boolean;
+  model: string;
   latencyMs: number;
   message: string;
 }

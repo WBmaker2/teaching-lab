@@ -10,8 +10,8 @@ import type {
   ProjectorStartResponse,
   ProjectorEndRequest,
   ProjectorEndResponse,
-  TeacherSignInRequest,
   TeacherSignInResponse,
+  TeacherKeySignInRequest,
   TeachingFinishRequest,
   TeachingFinishResponse,
   TeachingReplyRequest,
@@ -59,6 +59,10 @@ import type {
   UsageSummaryRequest,
   UsageSummaryResponse,
   AiHealthResponse,
+  AiKeyStatusResponse,
+  AiKeySaveRequest,
+  AiKeyCheckRequest,
+  AiKeyCheckResponse,
   ClientErrorReportRequest,
   ClientErrorReportResponse,
   DataDeletionRequest,
@@ -82,15 +86,6 @@ import type {
   FactoryToScenarioRequest,
   FactoryToScenarioResponse,
 } from '../../shared/contracts/factory';
-import type {
-  AdminAddTeacherRequest,
-  AdminAddTeacherResponse,
-  AdminListTeachersResponse,
-  AdminRemoveTeacherRequest,
-  AdminRemoveTeacherResponse,
-  AdminSetTeacherActiveRequest,
-  AdminSetTeacherActiveResponse,
-} from '../../shared/contracts/admin';
 
 async function call<Request, Response>(name: string, data: Request, timeout: number): Promise<Response> {
   await ensureAppCheckToken();
@@ -116,8 +111,8 @@ export const api = {
     call<ClassPauseRequest, ClassPauseResponse>('setClassPause', data, 15_000),
   sendStudentHint: (data: StudentHintSendRequest) =>
     call<StudentHintSendRequest, StudentHintSendResponse>('sendStudentHint', data, 15_000),
-  teacherSignIn: (data: TeacherSignInRequest = {}) =>
-    call<TeacherSignInRequest, TeacherSignInResponse>('teacherSignIn', data, 20_000),
+  teacherKeySignIn: (data: TeacherKeySignInRequest) =>
+    call<TeacherKeySignInRequest, TeacherSignInResponse>('teacherKeySignIn', data, 30_000),
   teachingStart: (data: TeachingStartRequest) =>
     call<TeachingStartRequest, TeachingStartResponse>('teachingStart', data, 30_000),
   teachingReply: (data: TeachingReplyRequest) =>
@@ -154,6 +149,14 @@ export const api = {
     call<UsageSummaryRequest, UsageSummaryResponse>('teacherUsageSummary', data, 20_000),
   aiHealthCheck: () =>
     call<Record<string, never>, AiHealthResponse>('aiHealthCheck', {}, 35_000),
+  aiKeyStatus: () =>
+    call<Record<string, never>, AiKeyStatusResponse>('aiKeyStatus', {}, 15_000),
+  aiKeySave: (data: AiKeySaveRequest) =>
+    call<AiKeySaveRequest, AiKeyStatusResponse>('aiKeySave', data, 30_000),
+  aiKeyCheck: (data: AiKeyCheckRequest) =>
+    call<AiKeyCheckRequest, AiKeyCheckResponse>('aiKeyCheck', data, 30_000),
+  aiKeyRemove: () =>
+    call<Record<string, never>, AiKeyStatusResponse>('aiKeyRemove', {}, 15_000),
   logClientError: (data: ClientErrorReportRequest) =>
     call<ClientErrorReportRequest, ClientErrorReportResponse>('logClientError', data, 10_000),
   requestDataDeletion: (data: DataDeletionRequest = {}) =>
@@ -180,12 +183,4 @@ export const api = {
     call<FactoryReviewRequest, FactoryReviewResponse>('factoryReview', data, 20_000),
   factoryToScenario: (data: FactoryToScenarioRequest) =>
     call<FactoryToScenarioRequest, FactoryToScenarioResponse>('factoryToScenario', data, 20_000),
-  adminListTeachers: () =>
-    call<Record<string, never>, AdminListTeachersResponse>('adminListTeachers', {}, 20_000),
-  adminAddTeacher: (data: AdminAddTeacherRequest) =>
-    call<AdminAddTeacherRequest, AdminAddTeacherResponse>('adminAddTeacher', data, 15_000),
-  adminSetTeacherActive: (data: AdminSetTeacherActiveRequest) =>
-    call<AdminSetTeacherActiveRequest, AdminSetTeacherActiveResponse>('adminSetTeacherActive', data, 15_000),
-  adminRemoveTeacher: (data: AdminRemoveTeacherRequest) =>
-    call<AdminRemoveTeacherRequest, AdminRemoveTeacherResponse>('adminRemoveTeacher', data, 15_000),
 };

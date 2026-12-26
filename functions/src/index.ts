@@ -1,13 +1,7 @@
 import { joinClass } from './classroom/join';
 import { rejoinWithCode } from './classroom/rejoin';
-import { teacherSignIn } from './classroom/teacher';
+import { teacherKeySignIn } from './classroom/teacherKey';
 import { classroomCreate } from './classroom/create';
-import {
-  adminAddTeacher,
-  adminListTeachers,
-  adminRemoveTeacher,
-  adminSetTeacherActive,
-} from './admin/teachers';
 import { teachingStart } from './teaching/start';
 import { projectorEnd, projectorStart } from './teaching/projector';
 import { sendStudentHint, setClassPause } from './teaching/orchestration';
@@ -43,18 +37,15 @@ import { previewCreate } from './teaching/preview';
 import { cleanupOldSessions } from './maintenance/cleanup';
 import { teacherUsageSummary } from './teacher/usage';
 import { aiHealthCheck } from './teacher/aiHealth';
+import { aiKeyCheck, aiKeyRemove, aiKeySave, aiKeyStatus } from './teacher/aiKey';
 import { logClientError } from './shared/clientError';
 import { requestDataDeletion } from './privacy/dataDeletion';
 
 export {
   joinClass,
   rejoinWithCode,
-  teacherSignIn,
+  teacherKeySignIn,
   classroomCreate,
-  adminListTeachers,
-  adminAddTeacher,
-  adminSetTeacherActive,
-  adminRemoveTeacher,
   teachingStart,
   projectorStart,
   projectorEnd,
@@ -88,6 +79,10 @@ export {
   cleanupOldSessions,
   teacherUsageSummary,
   aiHealthCheck,
+  aiKeyStatus,
+  aiKeySave,
+  aiKeyCheck,
+  aiKeyRemove,
   logClientError,
   requestDataDeletion,
 };

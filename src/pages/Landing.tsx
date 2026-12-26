@@ -7,9 +7,9 @@ import { useAuth } from '../app/providers';
 
 export function Landing() {
   const { profile } = useAuth();
-  const primaryTo = profile?.role === 'teacher' || profile?.role === 'admin' ? '/teacher' : profile?.role === 'student' ? '/student' : '/join';
+  const primaryTo = profile?.role === 'teacher' ? '/teacher' : profile?.role === 'student' ? '/student' : '/join';
   const primaryLabel =
-    profile?.role === 'teacher' || profile?.role === 'admin'
+    profile?.role === 'teacher'
       ? '선생님 대시보드로'
       : profile?.role === 'student'
         ? '내 수업으로 가기'

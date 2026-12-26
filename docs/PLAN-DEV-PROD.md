@@ -6,7 +6,7 @@
 
 ## 1. 목표
 
-1. 개발·테스트가 실제 학급 데이터와 AI 예산에 영향을 주지 않게 한다.
+1. 개발·테스트가 실제 학급 데이터와 AI 사용량에 영향을 주지 않게 한다.
 2. dev와 prod를 같은 소스로 배포하되, 환경 설정만 바꿔 배포할 수 있게 한다.
 3. dev에서 학생 입장·교사 로그인·AI 호출·Hosting·App Check를 확인한다.
 4. dev에서 10명이 실제 수업을 동시에 진행하는 AI 부하 테스트를 한다.
@@ -22,12 +22,12 @@
 | Firestore | `asia-northeast3` | `asia-northeast3` |
 | 인증 | 익명 + Google | 익명 + Google |
 | App Check | reCAPTCHA Enterprise, Functions 강제 | reCAPTCHA Enterprise, Functions 강제 |
-| AI 키 | Secret Manager `OPENCODE_API_KEY` (dev 전용 버전) | Secret Manager `OPENCODE_API_KEY` |
-| AI 월 예산 | 낮게 (기본 $10) | 기존 운영 예산 |
+| AI | 선생님별 Gemini 3.5 Flash-Lite BYOK (암호화 저장) | 선생님별 Gemini 3.5 Flash-Lite BYOK (암호화 저장) |
+| AI 일일 한도 | 학생 40회 · 교사 100회 | 학생 40회 · 교사 100회 |
 | 대화 보존 | 짧게 (기본 7일) | 30일 |
 | 데이터 | 데모 학급·시나리오만 | 실제 학급만 |
 
-> AI 키를 별도로 발급할 수 없으면 같은 키를 dev Secret Manager에 복사하되, dev 예산 캡을 낮게 두어 비용을 분리한다. 이 경우 키 자체의 격리는 되지 않는다는 점을 문서에 남긴다.
+> Gemini API 키는 각 선생님이 설정 화면에서 연결합니다. Secret Manager에는 키 암호화용 `AI_KEY_ENCRYPTION_KEY` 만 두고 dev·prod에 서로 다른 값을 사용합니다.
 
 ## 3. 구현 단계
 
@@ -39,9 +39,9 @@
 - [x] 웹 앱 등록 및 SDK 설정 확보
 - [x] Hosting 기본 사이트 확인
 - [x] Authentication: 익명 로그인, Google 로그인
-- [x] Functions API 활성화 및 Secret Manager 키 등록
+- [x] Functions API 활성화 및 `AI_KEY_ENCRYPTION_KEY` Secret 등록
 - [x] App Check 웹 앱 등록 + reCAPTCHA Enterprise 키 생성
-- [x] 교사 허용 목록·데모 데이터 시드
+- [x] 데모 데이터 시드
 
 ### 3.2 저장소 설정 분리
 
@@ -57,7 +57,7 @@
 
 - [x] dev에 Firestore 규칙·인덱스·Functions·Hosting 배포
 - [x] dev 학생 입장: 익명 로그인 + `joinClass` + App Check 헤더
-- [x] dev 교사 로그인: Google 로그인 + 허용 목록
+- [x] dev 교사 시작: 제미나이 API key 입력
 - [x] dev 교사 메모 저장 또는 세션 리포트 열기
 - [x] dev AI 호출 1회(수업 시작 또는 문제 생성)
 - [x] prod는 변경 전과 동일하게 동작하는지 확인
@@ -97,7 +97,7 @@
 - dev 작업 중에는 `firebase use dev`를 확인하고, `--project`를 명시한다.
 - prod Firestore·Auth·Secret에는 dev 시드 스크립트를 실행하지 않는다.
 - dev App Check가 불안정하면 dev만 `ENFORCE_APP_CHECK=0`으로 낮춘다. prod는 유지한다.
-- dev AI 예산 캡을 넘으면 AI 기능이 멈추는지 확인한다.
+- dev에서 키 없이 목 AI로 동작하고, 키를 연결하면 실제 Gemini로 동작하는지 확인한다.
 - prod에 문제가 생기면 Hosting 이전 릴리스로 되돌리고, Functions는 직전 정상 버전으로 재배포한다.
 
 ## 5. 완료 기준

@@ -10,7 +10,7 @@ import { parseInput, teachingReplySchema } from '../shared/validate';
 import { inspectStudentText } from '../shared/safety';
 import { failCallable, isAiFailure } from '../shared/callable';
 import { reserveQuota } from '../shared/quota';
-import { isMockMode } from '../ai/opencode';
+import { getClassroomAiAccess, getTeacherAiAccess, type AiAccess } from '../ai/access';
 import { callStructured } from '../ai/parse';
 import { haniReplySchema, type HaniReplyParsed } from '../ai/schemas';
 import { mockHaniReply } from '../ai/mock';
@@ -40,6 +40,7 @@ function asTurn(data: DocumentData): TeachingTurn {
 }
 
 async function generateReply(args: {
+  access: AiAccess;
   scenario: TeachingScenario;
   turns: TeachingTurn[];
   safeText: string;
@@ -50,8 +51,8 @@ async function generateReply(args: {
   kind: 'student' | 'teacher';
   deadlineAt: number;
 }): Promise<HaniReplyPayload> {
-  const { scenario, turns, safeText, turnIndex, sessionId, requestId } = args;
-  if (isMockMode()) {
+  const { access, scenario, turns, safeText, turnIndex, sessionId, requestId } = args;
+  if (access.mock) {
     return mockHaniReply({
       scenario,
       studentTexts: [...turns.filter((turn) => turn.role === 'student').map((turn) => turn.text), safeText],
@@ -87,6 +88,7 @@ async function generateReply(args: {
   ];
 
   const parsed: HaniReplyParsed = await callStructured({
+    apiKey: access.apiKey,
     schema: haniReplySchema,
     messages,
     sessionId,
@@ -141,7 +143,7 @@ export const teachingReply = onCall(
       const session = asSession(sessionSnap.data() ?? {});
       const isProjector = session.projector === true;
       if (isProjector) {
-        if (profile.role !== 'teacher' && profile.role !== 'admin') {
+        if (profile.role !== 'teacher') {
           throw appError('FORBIDDEN', '프로젝터 모드는 선생님만 사용할 수 있어요.', requestId);
         }
         if (session.studentUid !== profile.uid) throw appError('FORBIDDEN', undefined, requestId);
@@ -189,7 +191,10 @@ export const teachingReply = onCall(
         .map((doc) => asTurn({ ...doc.data(), id: doc.id }))
         .sort((a, b) => compareTurnIds(a.id, b.id));
 
-      const mock = isMockMode();
+      const access = isProjector
+        ? await getTeacherAiAccess(profile.uid)
+        : await getClassroomAiAccess(session.classroomId);
+      const mock = access.mock;
       const usageKind: 'teacher' | 'student' = isProjector ? 'teacher' : 'student';
       await reserveQuota(profile.uid, usageKind, mock);
 
@@ -207,6 +212,7 @@ export const teachingReply = onCall(
       } else {
         try {
           hani = await generateReply({
+            access,
             scenario,
             turns,
             safeText: safety.text,

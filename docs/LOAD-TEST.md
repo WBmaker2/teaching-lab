@@ -2,7 +2,7 @@
 
 > 실행 환경: dev (`teaching-lab-wbmaker2-dev`)
 > 실행일: 2026-11-28
-> 모델: `deepseek-v4.1-flash`
+> 당시 모델: `deepseek-v4.1-flash` (2026-12-20 Gemini 3.5 Flash-Lite BYOK로 전환)
 > 방식: 익명 로그인 10명이 동시에 입장 → 수업 시작 → 설명 4턴 → 평가·쪽지시험·리포트까지 진행
 
 ## 1. 측정 방법

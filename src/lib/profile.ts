@@ -1,14 +1,12 @@
 export interface AppProfile {
   uid: string;
-  role: 'student' | 'teacher' | 'admin';
+  role: 'student' | 'teacher';
   classroomId: string | null;
   classroomName?: string | null;
   label: string;
   email?: string;
   displayName?: string;
   preview?: boolean;
-  /** 관리자가 이용을 중지하면 false. 없으면 true로 본다. */
-  active?: boolean;
 }
 
 export type LoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -16,14 +14,13 @@ export type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 export function profileFromData(uid: string, data: Record<string, unknown>): AppProfile {
   return {
     uid,
-    role: data.role === 'teacher' || data.role === 'admin' ? data.role : 'student',
+    role: data.role === 'teacher' || data.role === 'admin' ? 'teacher' : 'student',
     classroomId: typeof data.classroomId === 'string' ? data.classroomId : null,
     classroomName: typeof data.classroomName === 'string' ? data.classroomName : null,
     label: typeof data.label === 'string' ? data.label : typeof data.displayName === 'string' ? data.displayName : '친구',
     email: typeof data.email === 'string' ? data.email : undefined,
     displayName: typeof data.displayName === 'string' ? data.displayName : undefined,
     preview: data.preview === true,
-    active: data.active !== false,
   };
 }
 

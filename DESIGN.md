@@ -14,8 +14,8 @@
 | 프론트엔드 | React 19 + TypeScript + Vite |
 | 백엔드 | Firebase Functions v2 (Node 20, `asia-northeast3`) |
 | 데이터 | Firebase Auth, Firestore, Hosting, App Check |
-| AI | DeepSeek V4.1 Flash (`deepseek-v4.1-flash`), OpenCode Go/Console OpenAI 호환 API |
-| API 키 관리 | Firebase Secret Manager + Functions 프록시 (클라이언트에 키 없음) |
+| AI | Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`), Google Gemini Developer API |
+| API 키 관리 | 선생님별 Gemini API 키 BYOK (암호화 저장) + Functions 프록시 (클라이언트에 키 없음) |
 | 상태 | 검토용. 2026-11-27 주요 범위 확정. 남은 이슈는 `17. 확정된 결정과 남은 이슈` 참고. |
 
 ---
@@ -39,7 +39,7 @@ AI가 답을 잘하는 앱은 이미 많다. 반대로 **AI가 일부러 모르�
 - 두 앱이 같은 AI 호출 계층, 같은 JSON 스키마, 같은 디자인 시스템을 쓴다.
 - 별도 제품을 두 개 만드는 것보다 유지비가 낮다.
 
-### 1.3 DeepSeek V4.1 Flash를 쓰는 이유
+### 1.3 Gemini 3.5 Flash-Lite를 쓰는 이유
 
 | 능력 | 이 제품에서 쓰는 곳 |
 |---|---|
@@ -47,10 +47,10 @@ AI가 답을 잘하는 앱은 이미 많다. 반대로 **AI가 일부러 모르�
 | 100만 토큰 컨텍스트 | 교과서 단원 전체, 긴 지문, 여러 출처 |
 | 이미지 입력 | 교과서 페이지·손글씨 풀이 판독 |
 | JSON 구조화 출력 | 루브릭, 문제 초안, 품질 검수 |
-| 추론 강도 조절 | 대화는 low, 평가·검수는 high |
-| 낮은 단가 | 학생 1명당 세션 여러 번, 학급 규모 반복 사용 |
+| 추론 강도 조절 | 대화는 LOW, 평가·검수는 HIGH (MINIMAL~HIGH) |
+| 낮은 단가 | 입력 $0.30 · 출력 $2.50 / 100만 토큰 (유료 기준, 생각 토큰 포함) |
 
-> **주의:** Go 구독은 원래 코딩 에이전트 트래픽용이다. 학급 파일럿은 Go 키로 가능하지만, 공개 배포 규모가 커지면 Console 종량제 키로 전환한다. 두 경우 모두 키는 Functions 서버에만 둔다. 자세한 내용은 `7.2`와 `13`을 본다.
+> **BYOK:** 각 선생님이 Google AI Studio에서 발급받은 Gemini API 키를 설정 화면에서 연결한다. 키는 암호화해 Functions 서버에만 보관하고, 학생 수업을 포함해 그 선생님 학급의 AI 호출에 사용한다. 자세한 내용은 `7.2`와 `13`을 본다.
 
 ---
 
@@ -97,7 +97,7 @@ AI가 답을 잘하는 앱은 이미 많다. 반대로 **AI가 일부러 모르�
 
 ### 3.2 교사
 
-- Google 계정으로 로그인한다. (승인된 교사만)
+- 제미나이 API key를 입력해 선생님 화면을 시작한다. (Google 로그인 없음)
 - 학급을 만들고 학생을 초대한다.
 - 시나리오를 만들거나, 문제 제작소에서 문제를 가져온다.
 - 수업 후 학급 리포트와 학생별 대화를 확인한다.
@@ -123,7 +123,7 @@ AI가 답을 잘하는 앱은 이미 많다. 반대로 **AI가 일부러 모르�
 
 ```
 /                       랜딩 (교사 우선)
-/login                  교사 Google 로그인
+/login                  제미나이 API key 입력(선생님 시작)
 /join                   학생 학급 코드 입장
 /student                학생 홈 (오늘의 수업, 내 기록)
 /student/session/:id    티칭 세션
@@ -151,7 +151,7 @@ AI가 답을 잘하는 앱은 이미 많다. 반대로 **AI가 일부러 모르�
 | 루브릭 | `shared/rubrics/` | Functions, 교사 화면 |
 | 디자인 토큰 | `src/styles/tokens.css` | 웹 전체 |
 | UI 컴포넌트 | `src/components/ui/` | 웹 전체 |
-| AI 호출 래퍼 | `functions/src/ai/opencode.ts` | 모든 AI 함수 |
+| AI 호출 래퍼 | `functions/src/ai/gemini.ts` | 모든 AI 함수 |
 | 권한·쿼터 | `functions/src/shared/` | 모든 callable |
 
 ---
@@ -643,41 +643,41 @@ interface QuestionDraft {
 [Callable Functions]
   │  auth → role → classroom → quota → validation
   ▼
-[OpenCode API]
-  │  https://opencode.ai/inference/go/v1/chat/completions
+[Google Gemini API]
+  │  https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
   ▼
-[DeepSeek V4.1 Flash]
+[Gemini 3.5 Flash-Lite]
 ```
 
-- 브라우저는 OpenCode API를 직접 호출하지 않는다.
+- 브라우저는 Gemini API를 직접 호출하지 않는다.
 - 모든 AI 요청은 Functions를 통과한다.
 - Functions는 Firestore에 세션·턴·문제·사용량을 기록한다.
 - 클라이언트는 Firestore를 직접 읽되, 쓰기는 정해진 필드만 허용한다.
 
-### 7.2 API 키 관리 (핵심)
+### 7.2 API 키 관리 (핵심 · BYOK)
 
 **원칙**
 
-1. `OPENCODE_API_KEY`는 **Firebase Secret Manager**에만 저장한다.
-2. `onCall`의 `secrets` 옵션으로 주입받아 `process.env.OPENCODE_API_KEY`로 읽는다.
-3. 클라이언트 번들, `VITE_*` 환경변수, HTML, 로그에 절대 넣지 않는다.
-4. 개발·운영 Firebase 프로젝트를 분리하고, 각 프로젝트에 별도 키를 둔다.
-5. 키가 유출되면 즉시 폐기하고 새 키로 교체한다.
+1. Gemini API 키는 **선생님별로** 설정 화면에서 연결한다. (선생님 누구나 자기 키로 시작)
+2. 키는 AES-256-GCM 으로 암호화해 Firestore `aiKeys/{uid}` 에 저장한다. 이 문서는 Functions(Admin SDK)만 읽고 쓸 수 있고, 보안 규칙은 클라이언트 접근을 모두 거부한다.
+3. 브라우저에는 전체 키를 다시 내려보내지 않는다. 상태 조회는 끝 4자리와 변경 시각만 반환한다.
+4. 클라이언트 번들, `VITE_*` 환경변수, HTML, 로그에 키를 넣지 않는다.
+5. 학생이 수업할 때는 학급 담당 선생님(`classrooms.teacherId`, 없으면 `teacherEmail` 로 조회)의 키를 사용한다.
+6. 키가 없거나 유효하지 않으면 목으로 몰래 대체하지 않고 `AI_KEY_REQUIRED` / `AI_KEY_INVALID` 로 설정 연결을 안내한다. (로컬 에뮬레이터만 키 없이 목 AI)
+7. 암호화 비밀값 `AI_KEY_ENCRYPTION_KEY` 는 Firebase Secret Manager에 두며 dev·prod에 서로 다른 값을 쓴다.
 
 **설정 명령**
 
 ```bash
 # 운영 프로젝트
-firebase use prod
-firebase functions:secrets:set OPENCODE_API_KEY
+firebase functions:secrets:set AI_KEY_ENCRYPTION_KEY --project teaching-lab-wbmaker2
 
 # 개발 프로젝트
-firebase use dev
-firebase functions:secrets:set OPENCODE_API_KEY
+firebase functions:secrets:set AI_KEY_ENCRYPTION_KEY --project teaching-lab-wbmaker2-dev
 
 # 에뮬레이터용 (커밋 금지)
 # functions/.secret.local
-OPENCODE_API_KEY=sk-...
+AI_KEY_ENCRYPTION_KEY=EMULATOR_LOCAL_ONLY_ENCRYPTION_KEY_CHANGE_ME
 ```
 
 **Functions 선언 예시**
@@ -688,7 +688,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 export const teachingReply = onCall(
   {
     region: 'asia-northeast3',
-    secrets: ['OPENCODE_API_KEY'],
+    secrets: ['AI_KEY_ENCRYPTION_KEY'],
     enforceAppCheck: true,
     timeoutSeconds: 60,
     memory: '512MiB',
@@ -698,7 +698,7 @@ export const teachingReply = onCall(
     if (!request.auth) {
       throw new HttpsError('unauthenticated', '로그인이 필요해요.');
     }
-    // ... 권한, 입력 검증, 쿼터, AI 호출
+    // ... 권한, 입력 검증, 담당 선생님 키 조회, 쿼터, AI 호출
   },
 );
 ```
@@ -707,21 +707,21 @@ export const teachingReply = onCall(
 
 | 변수 | 기본값 | 설명 |
 |---|---|---|
-| `OPENCODE_BASE_URL` | `https://opencode.ai/inference/go` | Go 키용. Console 키는 `https://opencode.ai/inference` |
-| `OPENCODE_MODEL` | `deepseek-v4.1-flash` | 모델 ID |
-| `OPENCODE_USER_AGENT` | `teaching-lab/1.0` | Go 트래픽 식별 |
-| `AI_MONTHLY_BUDGET_USD` | `60` | 앱 자체 소프트 캡 |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | 모델 ID |
+| `GEMINI_API_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta` | Gemini Developer API 주소 |
+| `GEMINI_INPUT_USD_PER_MILLION` | `0.30` | 예상 원가 계산용 입력 단가 |
+| `GEMINI_OUTPUT_USD_PER_MILLION` | `2.50` | 예상 원가 계산용 출력 단가(생각 토큰 포함) |
 | `STUDENT_DAILY_CALL_LIMIT` | `40` | 학생 1명 하루 호출 수 |
 | `TEACHER_DAILY_CALL_LIMIT` | `100` | 교사 1명 하루 호출 수 |
 | `TRANSCRIPT_RETENTION_DAYS` | `30` | 대화 보존 기간 |
+| `AI_MOCK` | 없음 | `1`이면 전역 목 AI (로컬·테스트 전용) |
 
-**키 교체 절차**
+**키 교체·해제 절차**
 
-1. OpenCode Console에서 새 키 발급
-2. `firebase functions:secrets:set OPENCODE_API_KEY`로 새 값 저장
-3. 새 버전 배포 (`firebase deploy --only functions`)
-4. 정상 동작 확인 후 이전 키 폐기
-5. `auditLogs`에 교체 기록
+1. 선생님 설정 → **내 Gemini API 키 연결** → **키 변경** 또는 **연결 해제**
+2. 새 키는 저장 전에 Gemini 모델 접근 가능 여부를 확인한다.
+3. 연결 해제 시 `aiKeys/{uid}` 문서를 삭제한다.
+4. 키 값은 로그·감사 기록에 남기지 않는다.
 
 ### 7.3 함수 목록
 
@@ -736,8 +736,9 @@ export const teachingReply = onCall(
 | `factoryGenerate` | 교사 | 문제 초안 생성 | 90s |
 | `factoryQuality` | 교사 | 문항 품질 검수 | 60s |
 | `factoryExport` | 교사 | 승인 문제 JSON/CSV 반환 | 15s |
-| `usageSummary` | 교사 | 본인/학급 AI 사용량 | 15s |
-| `adminHealth` | 관리자 | 키·모델·예산 상태 | 15s |
+| `teacherUsageSummary` | 교사 | 본인/학급 AI 사용량·예상 원가 | 20s |
+| `aiKeyStatus` / `aiKeySave` / `aiKeyRemove` | 교사 | Gemini 키 상태·연결·해제 | 15~30s |
+| `aiHealthCheck` | 교사 | 연결된 키로 AI 연결 테스트 | 30s |
 
 > 모든 함수는 `asia-northeast3`에 배포하고, 클라이언트에서 `getFunctions(app, 'asia-northeast3')`로 연결한다.
 
@@ -812,9 +813,8 @@ export const teachingReply = onCall(
 
 | 역할 | 로그인 | 저장 위치 | 확인 방법 |
 |---|---|---|---|
-| 교사 | Google | `users/{uid}.role = 'teacher'` | `teacherAllowlist/{email}` 또는 관리자 지정 |
+| 교사 | 익명 + 제미나이 API key 입력 | `users/{uid}.role = 'teacher'` | `teacherKeySignIn`이 키 검증 후 프로필 생성 |
 | 학생 | 익명 | `users/{uid}.role = 'student'` | `joinClass`가 만든 `classroomId` |
-| 관리자 | Google | `users/{uid}.role = 'admin'` | `ADMIN_EMAILS` 환경변수 |
 
 **규칙**
 
@@ -822,15 +822,14 @@ export const teachingReply = onCall(
 - Functions가 Firestore에서 프로필을 다시 읽어 확인한다.
 - 교사는 자기 학급의 시나리오·문제·세션만 접근한다.
 - 학생은 자기 세션만 읽고 쓴다. 같은 반 친구의 대화는 볼 수 없다.
-- 관리자만 `adminHealth`, 전체 사용량, 키 상태를 본다.
 
 ### 7.6 호출 제한·쿼터
 
 **3단 방어**
 
 1. **App Check**: 정상 앱에서 온 요청만 허용.
-2. **Firestore 일일 쿼터**: 사용자별 호출 수를 트랜잭션으로 증가.
-3. **월 예산 캡**: 앱 전체 AI 비용이 `AI_MONTHLY_BUDGET_USD`를 넘으면 생성 기능 중지.
+2. **선생님별 키**: 키가 없거나 유효하지 않으면 AI 호출을 막고 설정 연결을 안내.
+3. **Firestore 일일 쿼터**: 사용자별 호출 수를 트랜잭션으로 증가. (공용 월 예산 캡은 없음)
 
 ```ts
 async function reserveQuota(uid: string, kind: 'student' | 'teacher') {
@@ -857,63 +856,32 @@ async function reserveQuota(uid: string, kind: 'student' | 'teacher') {
 - 실패한 호출도 횟수에 포함한다. (어뷰즈 방지)
 - 학생: 하루 40회, 세션 3개.
 - 교사: 하루 100회, 문제 생성 20회.
-- 월 예산 80%에서 관리자 알림, 100%에서 AI 기능 중지 + 폴백.
+- API 비용은 선생님의 Gemini 키로 청구되므로 공용 월 예산 캡은 두지 않는다. 사용량·예상 원가는 기록만 한다.
 
 ### 7.7 모델 호출 래퍼
 
-`functions/src/ai/opencode.ts`
+`functions/src/ai/gemini.ts`
 
 ```ts
-const BASE_URL = process.env.OPENCODE_BASE_URL ?? 'https://opencode.ai/inference/go';
-const MODEL = process.env.OPENCODE_MODEL ?? 'deepseek-v4.1-flash';
+const BASE_URL = process.env.GEMINI_API_BASE_URL ?? 'https://generativelanguage.googleapis.com/v1beta';
+const MODEL = process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite';
 
-interface CallOptions {
-  messages: ChatMessage[];
-  sessionId: string;
-  effort?: 'low' | 'high' | 'max';
-  temperature?: number;
-  maxTokens?: number;
-}
-
-export async function callOpenCode({
-  messages,
-  sessionId,
-  effort = 'low',
-  temperature = 0.4,
-  maxTokens = 800,
-}: CallOptions): Promise<{ text: string; usage?: Usage }> {
-  const res = await fetch(`${BASE_URL}/v1/chat/completions`, {
+// messages: system → systemInstruction, assistant → model, 마지막이 model 이면 user 턴 추가
+export async function callGemini({ apiKey, messages, effort = 'low', temperature = 0.4, maxTokens = 800, jsonMode = true }) {
+  const body = buildGeminiRequest({ messages, effort, temperature, maxTokens, jsonMode });
+  const res = await fetch(`${BASE_URL}/models/${MODEL}:generateContent`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.OPENCODE_API_KEY}`,
-      'Content-Type': 'application/json',
-      'User-Agent': process.env.OPENCODE_USER_AGENT ?? 'teaching-lab/1.0',
-      'x-opencode-session': sessionId,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages,
-      response_format: { type: 'json_object' },
-      temperature,
-      max_tokens: maxTokens,
-      reasoning_effort: effort,
-    }),
+    headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(45_000),
   });
-
-  if (!res.ok) {
-    const code = res.status === 429 ? 'AI_BUSY' : 'AI_UNAVAILABLE';
-    throw new HttpsError('unavailable', code);
-  }
-
-  const body = await res.json();
-  const text = body.choices?.[0]?.message?.content;
-  if (typeof text !== 'string') throw new HttpsError('internal', 'AI_EMPTY');
-  return { text, usage: body.usage };
+  // 400/401/403 의 API_KEY_INVALID → AI_KEY_INVALID, 429 → AI_BUSY, 그 외 → AI_UNAVAILABLE
+  // candidates[0].content.parts 중 thought 가 아닌 text 만 이어 붙인다.
+  // usageMetadata → promptTokenCount / candidatesTokenCount / thoughtsTokenCount 로 원가 추정
 }
 ```
 
-> **필드 확인:** 추론 강도 필드는 게이트웨이 버전에 따라 `reasoning_effort` 또는 `reasoning: { effort }` 형태일 수 있다. 배포 전 `curl https://opencode.ai/inference/go/v1/models`의 모델 메타데이터와 실제 호출로 확인하고, 어댑터에서 한 곳만 바꾸면 되도록 `callOpenCode` 안에 격리한다.
+> **모델 제약:** Gemini 3.5 Flash-Lite 는 마지막 입력 턴이 `model` 이면 오류를 낸다. 어댑터가 마지막에 `user` 턴을 보장한다. 추론 강도는 `generationConfig.thinkingConfig.thinkingLevel` (`MINIMAL`/`LOW`/`HIGH`)로 보낸다.
 
 **파라미터 기본값**
 
@@ -946,13 +914,13 @@ export async function callOpenCode({
 
 | 상황 | 사용자 메시지 | 서버 동작 |
 |---|---|---|
-| 키 없음/401 | “하니가 잠깐 쉬고 있어요.” | `AI_UNAVAILABLE`, 관리자 알림 |
+| 키 없음 | “선생님이 아직 Gemini API 키를 연결하지 않았어요.” | `AI_KEY_REQUIRED`, 폴백하지 않음 |
+| 키 무효(401/403/API_KEY_INVALID) | “Gemini API 키가 유효하지 않아요.” | `AI_KEY_INVALID`, 폴백하지 않음 |
 | 429 | “친구들이 몰려서 잠깐 기다려야 해요.” | 2초 후 1회 재시도 |
 | 타임아웃 | “생각이 길어지고 있어요. 다시 말해 볼까요?” | 1회 재시도, 실패 시 폴백 |
 | JSON 깨짐 | “하니가 설명을 정리하다가 놓쳤어요.” | 복구 1회, 실패 시 폴백 |
 | 부적절 발화 | “그 이야기는 선생님과 함께 해요.” | 대화 중단, 교사 플래그 |
 | 쿼터 초과 | “오늘은 여기까지! 내일 다시 만나요.” | `resource-exhausted` |
-| 예산 초과 | “AI 사용이 잠시 멈췄어요.” | 생성 기능 중지 |
 
 **폴백:** 시나리오에 저장된 `probes`로 하니 질문을 대체한다. 쪽지시험은 로컬 문제은행으로 진행하고, 리포트는 “AI 없이 저장된 결과”로 표시한다.
 
@@ -1151,21 +1119,20 @@ questionBanks/{bankId}
 questionBanks/{bankId}/questions/{questionId}
 aiUsage/{uid}_{YYYY-MM-DD}
 auditLogs/{logId}
-system/aiBudget
 ```
 
 ### 9.2 보안 규칙 요약
 
-| 컬렉션 | 학생 | 교사 | 관리자 |
-|---|---|---|---|
-| `users` | 자기 문서 읽기/일부 수정 | 같은 학급 학생 읽기 | 전체 |
-| `classrooms` | 자기 학급 읽기 | 자기 학급 CRUD | 전체 |
-| `teachingScenarios` | 같은 학급의 `published` 읽기 | 자기 학급 CRUD | 전체 |
-| `teachingSessions` | 자기 세션 읽기만 | 같은 학급 읽기 | 전체 |
-| `turns` | 자기 세션의 턴 읽기만 | 같은 학급 읽기 | 전체 |
-| `questionBanks` | 접근 불가 | 자기 학급 CRUD | 전체 |
-| `aiUsage` | 접근 불가 | 본인 사용량 읽기 | 전체 |
-| `auditLogs` | 접근 불가 | 접근 불가 | 읽기 |
+| 컬렉션 | 학생 | 교사 |
+|---|---|---|
+| `users` | 자기 문서 읽기 | 같은 학급 학생 읽기 |
+| `classrooms` | 자기 학급 읽기 | 자기 학급 읽기 |
+| `teachingScenarios` | 같은 학급의 `published` 읽기 | 자기 학급 읽기 |
+| `teachingSessions` | 자기 세션 읽기만 | 같은 학급 읽기 |
+| `turns` | 자기 세션의 턴 읽기만 | 같은 학급 읽기 |
+| `questionBanks` | 접근 불가 | 자기 학급 읽기 |
+| `aiUsage` | 본인 사용량 읽기 | 본인 사용량 읽기 |
+| `auditLogs` | 접근 불가 | 접근 불가 |
 
 **중요**
 
@@ -1423,20 +1390,19 @@ JSON만 출력: {"results":[...]}
 
 ### 12.2 비용 추정
 
-DeepSeek V4.1 Flash의 Go 단가를 100만 토큰당 입력 $0.15, 출력 $0.60으로 가정한다.
+Gemini 3.5 Flash-Lite 유료 단가(입력 $0.30, 출력 $2.50 / 100만 토큰, 생각 토큰 포함)로 추정한다.
 
 ```
-세션 1회 ≈ (21,300 × 0.15 / 1,000,000) + (3,300 × 0.60 / 1,000,000)
-         ≈ $0.0032 + $0.0020
-         ≈ $0.0052
+세션 1회 ≈ (21,300 × 0.30 / 1,000,000) + (3,300 × 2.50 / 1,000,000)
+         ≈ $0.0064 + $0.0083
+         ≈ $0.0147
 ```
 
-- 30명 학급 1회: 약 $0.16
-- 30명 × 10회: 약 $1.6
-- 문제 20문항 생성 1회: 약 $0.007
-- 100회 생성: 약 $0.7
+- 30명 학급 1회: 약 $0.44
+- 30명 × 10회: 약 $4.4
+- 무료 등급에서는 실제 청구가 $0일 수 있다.
 
-> 실제 단가·캐시·할인에 따라 달라진다. 배포 후 `usage.cost` 실측으로 보정한다. Go 월 한도($100) 안에서 수천 세션이 가능하지만, 약관·어뷰즈 모니터링을 고려해 공개 배포는 Console 종량제 키를 권장한다.
+> 실제 단가·캐시·할인·무료 등급 여부에 따라 달라진다. 화면의 원가는 참고용 예상값이며, 실제 요금은 각 선생님의 Google 계정에 청구된다.
 
 ### 12.3 지연시간
 
@@ -1470,8 +1436,8 @@ DeepSeek V4.1 Flash의 Go 단가를 100만 토큰당 입력 $0.15, 출력 $0.60�
 
 - 대화 기록 기본 30일 보존. 교사가 즉시 삭제할 수 있다.
 - 학급 삭제 시 관련 시나리오·세션·문제 은행을 함께 삭제한다.
-- 삭제는 Cloud Function 또는 관리자 스크립트로 수행하고, `auditLogs`에 남긴다.
-- AI 제공자 정책: DeepSeek V4.1 Flash는 문서상 제로 리텐션(ZDR)이며 학습에 사용하지 않는다. 그래도 민감 정보는 보내지 않는다.
+- 삭제는 Cloud Function으로 수행하고, `auditLogs`에 남긴다.
+- AI 제공자 정책: Google Gemini API 약관에 따라 무료 등급은 제품 개선에 사용될 수 있고 유료 등급은 사용하지 않는다. 어느 등급이든 민감 정보는 보내지 않는다.
 
 ### 13.3 로그
 
@@ -1505,13 +1471,13 @@ DeepSeek V4.1 Flash의 Go 단가를 100만 토큰당 입력 $0.15, 출력 $0.60�
 - `usedQuote` 부분 문자열 검증
 - 중복 문제 감지
 - 쿼터 트랜잭션
-- 권한 정책 (학생/교사/관리자)
+- 권한 정책 (학생/교사)
 - 프롬프트 빌더 (인젝션 문구 포함)
 
 ### 14.2 에뮬레이터 테스트
 
 - Auth + Firestore + Functions 에뮬레이터
-- `OPENCODE_MOCK=1`일 때 고정 응답을 반환하는 목 서버
+- `AI_MOCK=1`(또는 에뮬레이터에서 키 없음)일 때 고정 응답을 반환하는 목 AI
 - `joinClass → teachingStart → teachingReply × 4 → teachingFinish`
 - `factoryExtract → factoryGenerate → factoryQuality → factoryExport`
 - Firestore 규칙 테스트: 학생이 남의 세션을 읽지 못하는지
@@ -1548,7 +1514,7 @@ DeepSeek V4.1 Flash의 Go 단가를 100만 토큰당 입력 $0.15, 출력 $0.60�
 - 30명 동시 세션 10분
 - Functions 동시성·Firestore 경합 확인
 - 쿼터 문서는 사용자별로 분리되어 핫스팟이 없어야 한다.
-- 월 예산 문서는 호출 빈도가 낮아 단일 문서로 충분하다.
+- 공용 월 예산 문서는 없고, 선생님별 키로 비용이 분산된다.
 
 ---
 
@@ -1557,10 +1523,10 @@ DeepSeek V4.1 Flash의 Go 단가를 100만 토큰당 입력 $0.15, 출력 $0.60�
 ### 15.1 Phase 0 — 기반 (1~2일)
 
 - Firebase 프로젝트(dev/prod), Auth, Firestore, Hosting, Functions
-- `OPENCODE_API_KEY` Secret Manager 등록
-- App Check, 익명 인증, 교사 Google 로그인
+- `AI_KEY_ENCRYPTION_KEY` Secret Manager 등록
+- App Check, 익명 인증, 제미나이 API key 입력 시작
 - 디자인 토큰, 기본 레이아웃, 역할 라우트
-- `OPENCODE_MOCK` 목 AI로 화면 연결
+- `AI_MOCK` 목 AI로 화면 연결
 
 ### 15.2 Phase 1 — 티칭 랩 코어 (4~6일)
 
@@ -1638,7 +1604,7 @@ teaching-lab/
     src/
       index.ts
       ai/
-        opencode.ts
+        gemini.ts
         parse.ts
         prompts.ts
       teaching/
@@ -1712,13 +1678,13 @@ teaching-lab/
 | 학생 로그인 | **익명 인증 + 학급 코드** | `3.1`, `7.5` |
 | 제품 범위 | **독립 앱** (퀴즈 아레나 직접 연동 없음) | `2.1`, `6.5` |
 | 문제 공유 | **JSON 내보내기만** (선택 확장) | `6.5` |
-| API 키 | **Firebase Functions + Secret Manager** | `7.2` |
+| API 키 | **선생님별 Gemini BYOK + Functions 프록시(암호화 저장)** | `7.2` |
 
 ### 17.2 남은 이슈
 
 | # | 질문 | 추천 / 현재 결정 |
 |---|---|---|
-| 1 | Go 키 vs Console 키? | 파일럿은 Go, 공개 배포는 Console 종량제. 배포 전 최종 확인 |
+| 1 | AI 키는 어떻게 관리? | 선생님별 Gemini API 키 BYOK로 전환 완료 (2026-12-20) |
 | 2 | 음성 입력/TTS? | MVP는 텍스트. Phase 2에서 하니 메시지 읽어주기부터 |
 | 3 | 보존 기간? | 30일 기본, 교사 삭제 가능 |
 | 4 | 쪽지시험 문항 출처? | 교사 작성 + AI 초안. AI 단독 출제 금지 |

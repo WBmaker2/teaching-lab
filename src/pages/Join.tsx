@@ -31,7 +31,7 @@ export function Join() {
   const [mode, setMode] = useState<'join' | 'rejoin'>('join');
   const [rejoinCode, setRejoinCode] = useState('');
 
-  const isTeacher = profile?.role === 'teacher' || profile?.role === 'admin';
+  const isTeacher = profile?.role === 'teacher';
   const alreadyJoined = profile?.role === 'student' && Boolean(profile.classroomId);
 
   async function handleSubmit(event: FormEvent) {
@@ -171,7 +171,7 @@ export function Join() {
                     <p className="muted" style={{ marginBottom: 14 }}>
                       {mode === 'rejoin'
                         ? '전에 저장해 둔 8자리 이어하기 코드를 입력하면 같은 기록으로 돌아와요.'
-                        : '선생님이 알려 준 학급 코드와 내 별명을 입력해요. 구글 계정은 필요 없어요.'}
+                        : '선생님이 알려 준 학급 코드와 내 별명을 입력해요. 계정 가입은 필요 없어요.'}
                     </p>
                     <div className="row" style={{ gap: 6, marginBottom: 18 }}>
                       <button

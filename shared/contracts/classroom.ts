@@ -33,16 +33,15 @@ export interface RejoinCodeResponse {
   studentLabel: string;
 }
 
-export interface TeacherSignInRequest {
-  /** 현재 사용하지 않는다. 향후 초대 링크 연결용. */
-  inviteCode?: string;
+export interface TeacherKeySignInRequest {
+  apiKey: string;
 }
 
 export interface TeacherProfile {
   uid: string;
   email: string;
   displayName: string;
-  role: 'teacher' | 'admin';
+  role: 'teacher';
   classroomId: string | null;
   classroomName: string | null;
 }

@@ -1,7 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from './firebase';
 import { appError } from './errors';
-import { checkBudget } from './usage';
 import { kstDate } from './time';
 
 function limitFor(kind: 'student' | 'teacher'): number {
@@ -13,12 +12,11 @@ function limitFor(kind: 'student' | 'teacher'): number {
 /**
  * 사용자별 일일 AI 호출 쿼터. 트랜잭션으로 원자적으로 증가시킨다.
  * 실패한 호출도 횟수에 포함한다. (어뷰즈 방지)
- * 목 AI 모드에서는 실제 비용이 없으므로 쿼터·예산을 쓰지 않는다.
+ * API 비용은 선생님의 Gemini 키로 청구되므로 공용 예산 캡은 두지 않는다.
+ * 목 AI 모드에서는 실제 비용이 없으므로 쿼터를 쓰지 않는다.
  */
 export async function reserveQuota(uid: string, kind: 'student' | 'teacher', mock: boolean): Promise<void> {
   if (mock) return;
-
-  await checkBudget();
 
   const date = kstDate();
   const limit = limitFor(kind);

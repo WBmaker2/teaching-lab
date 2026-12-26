@@ -5,9 +5,6 @@
  *
  * 사용:
  *   npm run seed
- *   npm run seed -- --teacher=teacher@school.kr
- *   npm run seed:dev -- --teacher=teacher@school.kr
- *   npm run seed:prod -- --teacher=teacher@school.kr
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +21,6 @@ const projectArg = process.argv
   ?.trim();
 const isProd = Boolean(projectArg) || process.argv.includes('--prod');
 const projectId = projectArg ?? 'teaching-lab-wbmaker2';
-const teacherArg = process.argv.find((arg) => arg.startsWith('--teacher='))?.split('=')[1]?.trim().toLowerCase();
 
 if (!isProd) {
   process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080';
@@ -52,7 +48,7 @@ const classroom = {
   memberLimit: 40,
   memberCount,
   teacherId: 'demo-teacher',
-  teacherEmail: teacherArg ?? classroomSnap.data()?.teacherEmail ?? '',
+  teacherEmail: classroomSnap.data()?.teacherEmail ?? '',
   createdAt: classroomSnap.exists ? classroomSnap.data()?.createdAt : FieldValue.serverTimestamp(),
   updatedAt: FieldValue.serverTimestamp(),
 };
@@ -69,23 +65,10 @@ await db.doc('teachingScenarios/fraction-size').set(
   { merge: true },
 );
 
-if (teacherArg) {
-  await db.doc(`teacherAllowlist/${teacherArg}`).set(
-    {
-      active: true,
-      note: 'Phase 0 seed',
-      updatedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  );
-}
-
 console.log('');
 console.log(isProd ? `${projectId} 프로젝트에 시드했습니다.` : '에뮬레이터에 시드했습니다.');
 console.log(`  학급 코드: DEMO01`);
 console.log(`  시나리오: 분수의 크기 비교 (fraction-size)`);
-if (teacherArg) console.log(`  교사 허용: ${teacherArg}`);
-else console.log('  교사 허용: 추가하려면 --teacher=이메일 을 붙이세요.');
 console.log('');
 if (!isProd) console.log('에뮬레이터가 실행 중인지 확인하세요: npm run emulators');
 process.exit(0);
